@@ -56,12 +56,14 @@ final class CheckoutController
             // ---- 2. read the cart, locking the item rows so stock cannot change underneath us
             $stmt = $db->prepare(
                 "SELECT ci.id AS line_id, ci.quantity, i.id AS item_id, i.name, i.price, i.stock, i.status AS item_status,
-                        c.slug AS category_slug, v.id AS vendor_id, v.shop_name, v.user_id AS vendor_user_id, v.status AS vendor_status
+                        c.slug AS category_slug, v.id AS vendor_id, v.shop_name, v.user_id AS vendor_user_id, v.status AS vendor_status,
+                        vu.email AS vendor_email, vu.full_name AS vendor_name
                  FROM carts ct
                  JOIN cart_items ci ON ci.cart_id = ct.id
                  JOIN items i       ON i.id = ci.item_id
                  JOIN categories c  ON c.id = i.category_id
                  JOIN vendors v     ON v.id = i.vendor_id
+                 JOIN users vu      ON vu.id = v.user_id
                  WHERE ct.user_id = ?
                  ORDER BY v.id, i.id
                  FOR UPDATE"
@@ -130,6 +132,23 @@ final class CheckoutController
                 $notify->execute([$vlines[0]['vendor_user_id'],
                     sprintf('New order #%d: %d item%s, GH₵ %s', $orderId, $qtyTotal, $qtyTotal === 1 ? '' : 's', number_format($cents / 100, 2)),
                     'orders.html']);
+
+                $vendorEmail = (string) ($vlines[0]['vendor_email'] ?? '');
+                $vendorName  = (string) ($vlines[0]['vendor_name'] ?? 'Vendor');
+                $shopName    = (string) ($vlines[0]['shop_name'] ?? 'Shop');
+                $buyerName   = (string) ($user['name'] ?? $user['full_name'] ?? 'Buyer');
+                if ($vendorEmail !== '') {
+                    \App\Services\VendorMailService::sendNewOrderToVendor(
+                        $vendorEmail,
+                        $vendorName,
+                        $orderId,
+                        $shopName,
+                        $buyerName,
+                        $outLines,
+                        Support::money($cents),
+                        $fulfilment
+                    );
+                }
 
                 $orders[] = [
                     'id' => $orderId, 'status' => 'received',

@@ -31,9 +31,10 @@ final class ReviewController
 
         $db = Database::connection();
         $s = $db->prepare(
-            "SELECT i.id, v.user_id AS owner
+            "SELECT i.id, i.name AS item_name, v.shop_name, v.user_id AS owner, u.email AS owner_email, u.full_name AS owner_name
              FROM items i
              JOIN vendors v ON v.id = i.vendor_id
+             JOIN users u ON u.id = v.user_id
              WHERE i.id = ? AND i.status = 'active' AND v.status = 'approved'"
         );
         $s->execute([$itemId]);
@@ -66,6 +67,27 @@ final class ReviewController
         $db->prepare('INSERT INTO reviews (item_id, user_id, rating, comment) VALUES (?, ?, ?, ?)')
            ->execute([$itemId, $user['id'], $rating, $comment]);
         $reviewId = (int)$db->lastInsertId();
+
+        if ($item && !empty($item['owner_email'])) {
+            $reviewerName = (string) ($user['name'] ?? $user['full_name'] ?? 'A customer');
+            \App\Services\VendorMailService::sendNewReviewToVendor(
+                (string) $item['owner_email'],
+                (string) ($item['owner_name'] ?: 'Vendor'),
+                (string) $item['shop_name'],
+                (string) $item['item_name'],
+                $rating,
+                $comment,
+                $reviewerName
+            );
+
+            $db->prepare('INSERT INTO notifications (user_id, type, message, link) VALUES (?, ?, ?, ?)')
+               ->execute([
+                   $item['owner'],
+                   'new_review',
+                   sprintf('New %d★ rating on %s from %s', $rating, $item['item_name'], $reviewerName),
+                   'index.html'
+               ]);
+        }
 
         $agg = $db->prepare('SELECT ROUND(AVG(rating), 1) AS avg, COUNT(*) AS n FROM reviews WHERE item_id = ?');
         $agg->execute([$itemId]);

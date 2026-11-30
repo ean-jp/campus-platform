@@ -106,8 +106,76 @@
   function fillHeader(me) {
     document.querySelectorAll('.v-avatar').forEach(function (a) {
       a.textContent = me.user.initials || '?';
-      a.title = me.user.name;
+      a.title = 'Profile & settings';
+      a.setAttribute('role', 'button');
+      a.setAttribute('tabindex', '0');
+      a.style.cursor = 'pointer';
+
+      if (a.parentElement && a.parentElement.classList.contains('profile-menu')) return;
+
+      var parent = a.parentElement;
+      if (!parent) return;
+
+      var wrap = el('div', { className: 'profile-menu' });
+      parent.insertBefore(wrap, a);
+      wrap.appendChild(a);
+
+      var dark = UI.getTheme() === 'dark';
+      var themeTxt = el('span', { text: dark ? 'Light mode' : 'Dark mode' });
+      var themeIc = icon(dark ? 'sun' : 'moon', 'v-ic-sm');
+      var themeBtn = el('button', {
+        className: 'profile-item', type: 'button',
+        onclick: function () {
+          var next = UI.toggleTheme();
+          var isDark = next === 'dark';
+          themeIc.className = 'v-ic v-ic-' + (isDark ? 'sun' : 'moon') + ' v-ic-sm';
+          themeTxt.textContent = isDark ? 'Light mode' : 'Dark mode';
+        }
+      }, [themeIc, themeTxt]);
+
+      var dropdown = el('div', { className: 'profile-dropdown', hidden: true }, [
+        el('div', { className: 'profile-head' }, [
+          el('div', { className: 'profile-name', text: me.user.name || 'Vendor' }),
+          el('div', { className: 'profile-sub', text: (me.vendor ? me.vendor.shop_name + ' · ' : '') + (me.user.account_type === 'ashesi' ? 'Ashesi' : 'Seller') })
+        ]),
+        el('a', { className: 'profile-item', href: ROOT + 'shop/index.html' }, [
+          icon('bag', 'v-ic-sm'),
+          el('span', { text: 'Back to Marketplace' })
+        ]),
+        me.user.account_type === 'ashesi' ? el('a', { className: 'profile-item', href: ROOT + 'resources' }, [
+          icon('clock', 'v-ic-sm'),
+          el('span', { text: 'Campus Resources' })
+        ]) : null,
+        themeBtn,
+        el('button', {
+          className: 'profile-item danger', type: 'button',
+          onclick: function () {
+            API.post('/auth/logout', {}, { silent: true, noRedirect: true }).finally(function () {
+              location.href = ROOT + 'login.html';
+            });
+          }
+        }, [icon('logout', 'v-ic-sm'), el('span', { text: 'Sign out' })])
+      ]);
+
+      wrap.appendChild(dropdown);
+
+      a.addEventListener('click', function (e) {
+        e.stopPropagation();
+        dropdown.hidden = !dropdown.hidden;
+      });
+      a.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          dropdown.hidden = !dropdown.hidden;
+        }
+      });
     });
+
+    document.addEventListener('click', function () {
+      document.querySelectorAll('.profile-dropdown').forEach(function (d) { d.hidden = true; });
+    });
+
     document.querySelectorAll('.v-iconbtn .v-dot-count').forEach(function (d) {
       d.textContent = me.unread_notifications;
       d.hidden = !me.unread_notifications;

@@ -76,7 +76,14 @@
 
   // Already logged in? Skip the login/sign-up forms.
   function redirectIfLoggedIn() {
-    API.get('/auth/me', null, OPTS).then(function () { location.replace(nextUrl()); }, function () { /* not logged in: stay */ });
+    API.get('/auth/me', null, OPTS).then(function (res) {
+      var user = res && res.data && res.data.user;
+      if (user && user.role === 'vendor' && !new URLSearchParams(location.search).get('next')) {
+        location.replace(ROOT + 'vendor/index.html');
+        return;
+      }
+      location.replace(nextUrl());
+    }, function () { /* not logged in: stay */ });
   }
 
   // ------------------------------------------------------------------ login
@@ -97,7 +104,12 @@
 
       UI.run(btn, function () {
         return call(function () { return API.post('/auth/login', { email: email, password: password }, OPTS); });
-      }, 'Logging in…').then(function () {
+      }, 'Logging in…').then(function (res) {
+        var user = res && res.data && res.data.user;
+        if (user && user.role === 'vendor' && !new URLSearchParams(location.search).get('next')) {
+          location.href = ROOT + 'vendor/index.html';
+          return;
+        }
         location.href = nextUrl();
       }, function (err) {
         if (err && err.code === 'EMAIL_NOT_VERIFIED') {

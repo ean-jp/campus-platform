@@ -426,3 +426,65 @@ a.tile:hover { text-decoration: none; transform: translateY(-2px); box-shadow: v
 .ic-trash { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14'/%3E%3C/svg%3E"); }
 .ic-shop-bag { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z'/%3E%3Cpath d='M3 6h18M16 10a4 4 0 0 1-8 0'/%3E%3C/svg%3E"); }
 .ic-logout { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9'/%3E%3C/svg%3E"); }
+.ic-sun { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4'/%3E%3C/svg%3E"); }
+.ic-moon { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z'/%3E%3C/svg%3E"); }
+
+/* profile dropdown menu */
+.profile-menu { position: relative; }
+button.avatar { border: 0; cursor: pointer; font-family: inherit; transition: transform .12s ease, box-shadow .12s ease; }
+button.avatar:hover { transform: translateY(-1px); box-shadow: 0 0 0 2px var(--red); }
+.profile-dropdown {
+  position: absolute; right: 0; top: calc(100% + 10px); min-width: 230px; z-index: 60;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .14); padding: 8px; display: flex; flex-direction: column; gap: 4px;
+}
+.profile-dropdown[hidden] { display: none; }
+.profile-head { padding: 8px 10px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.profile-name { font-weight: 700; font-size: 14px; color: var(--ink); line-height: 1.3; }
+.profile-sub { font-size: 12px; color: var(--mut); margin-top: 2px; word-break: break-all; }
+.profile-item {
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0;
+  background: transparent; color: var(--ink); font: 500 13px/1.2 inherit; border-radius: 9px;
+  cursor: pointer; text-align: left;
+}
+.profile-item:hover { background: var(--soft); }
+.profile-item.danger { color: var(--red); }
+
+/* subtle campus backdrop (Canvas-style: rich slightly-translucent photo + solid bold main panel) */
+body:not(.login-page) { position: relative; z-index: 0; }
+body:not(.login-page)::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(rgba(250, 249, 247, 0.25), rgba(250, 249, 247, 0.25)),
+    url("../images/ash3.webp") center / cover no-repeat;
+}
+:root[data-theme="dark"] body:not(.login-page)::before {
+  background:
+    linear-gradient(rgba(10, 10, 12, 0.55), rgba(10, 10, 12, 0.55)),
+    url("../images/ash3.webp") center / cover no-repeat;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body:not(.login-page)::before {
+    background:
+      linear-gradient(rgba(10, 10, 12, 0.55), rgba(10, 10, 12, 0.55)),
+      url("../images/ash3.webp") center / cover no-repeat;
+  }
+}
+
+/* solid bold foreground container floating over the campus backdrop */
+body:not(.login-page) main.page {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 20px 55px rgba(0, 0, 0, .18);
+  margin-top: 24px;
+  margin-bottom: 48px;
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  body:not(.login-page) main.page {
+    margin-top: 12px;
+    margin-bottom: 24px;
+    border-radius: 16px;
+  }
+}

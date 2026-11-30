@@ -93,7 +93,7 @@
   // ---------------------------------------------------------------- header + bottom menu
   Shop.chrome = function (active) {
     var links = [
-      ['home', 'Home', 'home', 'index.html'], ['browse', 'Browse', 'bag', 'browse.html'], ['orders', 'My orders', 'receipt', 'orders.html']
+      ['home', 'Home', 'home', 'index.html'], ['browse', 'Marketplace', 'bag', 'browse.html']
     ];
     var nav = el('nav', { class: 'nav-links', 'aria-label': 'Main menu' });
     links.forEach(function (l) {
@@ -106,18 +106,80 @@
     var cartBtn = el('a', { class: 'btn ghost', href: Shop.url('cart.html'), 'aria-label': 'Cart' }, Shop.icon('bag'), el('span', { class: 'btn-label', text: 'Cart' }), count);
     count.style.cssText = 'margin-left:2px';
 
-    var who = Shop.user
-      ? [
-          el('span', { class: 'avatar', title: Shop.user.full_name }, (Shop.user.full_name || '?').split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase()),
-          el('button', { class: 'icon-btn', type: 'button', title: 'Sign out', 'aria-label': 'Sign out', on: {
+    function makeThemeBtn(isMenu) {
+      var dark = UI.getTheme() === 'dark';
+      var ic = Shop.icon(dark ? 'sun' : 'moon');
+      var txt = el('span', { text: dark ? 'Light mode' : 'Dark mode' });
+      var btn = el('button', {
+        class: isMenu ? 'profile-item' : 'icon-btn',
+        type: 'button',
+        title: dark ? 'Switch to light mode' : 'Switch to dark mode',
+        'aria-label': dark ? 'Switch to light mode' : 'Switch to dark mode',
+        on: {
+          click: function () {
+            var next = UI.toggleTheme();
+            var isDark = next === 'dark';
+            ic.className = 'ic ic-' + (isDark ? 'sun' : 'moon');
+            txt.textContent = isDark ? 'Light mode' : 'Dark mode';
+            btn.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+            btn.setAttribute('aria-label', btn.title);
+          }
+        }
+      }, ic, isMenu ? txt : null);
+      return btn;
+    }
+
+    var who;
+    if (Shop.user) {
+      var initials = (Shop.user.full_name || '?').split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase();
+      var avatarBtn = el('button', {
+        class: 'avatar', type: 'button', title: 'Profile & settings',
+        'aria-label': 'Profile & settings', 'aria-expanded': 'false', 'aria-haspopup': 'menu'
+      }, initials);
+      var dropdown = el('div', { class: 'profile-dropdown', role: 'menu', hidden: true },
+        el('div', { class: 'profile-head' },
+          el('div', { class: 'profile-name', text: Shop.user.full_name || 'Account' }),
+          el('div', { class: 'profile-sub', text: (Shop.user.email || '') + (Shop.isAshesi() ? ' · Ashesi' : ' · Guest') })
+        ),
+        el('a', {
+          class: 'profile-item',
+          href: Shop.user.role === 'vendor' ? ROOT + 'vendor/index.html' : ROOT + 'vendor/apply.html'
+        }, Shop.icon('store'), Shop.user.role === 'vendor' ? 'Vendor Portal' : 'Become a Vendor'),
+        makeThemeBtn(true),
+        el('button', {
+          class: 'profile-item danger', type: 'button', role: 'menuitem',
+          on: {
             click: function () {
               API.post('/auth/logout', {}, { silent: true, noRedirect: true }).finally(function () {
                 location.href = ROOT + 'login.html';
               });
             }
-          } }, Shop.icon('logout'))
-        ]
-      : el('a', { class: 'btn primary sm', href: ROOT + 'login.html' }, 'Sign in');
+          }
+        }, Shop.icon('logout'), 'Sign out')
+      );
+      var wrap = el('div', { class: 'profile-menu' }, avatarBtn, dropdown);
+      avatarBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var open = dropdown.hidden;
+        dropdown.hidden = !open;
+        avatarBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      document.addEventListener('click', function (e) {
+        if (!wrap.contains(e.target) && !dropdown.hidden) {
+          dropdown.hidden = true;
+          avatarBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !dropdown.hidden) {
+          dropdown.hidden = true;
+          avatarBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+      who = wrap;
+    } else {
+      who = [makeThemeBtn(false), el('a', { class: 'btn primary sm', href: ROOT + 'login.html' }, 'Sign in')];
+    }
 
     var header = el('header', { class: 'site-header' },
       el('div', { class: 'bar' },
@@ -126,7 +188,7 @@
         el('div', { class: 'nav-actions' }, cartBtn, who)));
 
     var items = el('div', { class: 'items' });
-    [['home', 'Home', 'home', 'index.html'], ['browse', 'Browse', 'search', 'browse.html'], ['cart', 'Cart', 'bag', 'cart.html'], ['orders', 'Orders', 'receipt', 'orders.html']].forEach(function (l) {
+    [['home', 'Home', 'home', 'index.html'], ['browse', 'Marketplace', 'bag', 'browse.html'], ['cart', 'Cart', 'bag', 'cart.html'], ['orders', 'Orders', 'receipt', 'orders.html']].forEach(function (l) {
       items.appendChild(el('a', { href: Shop.url(l[3]), 'aria-current': active === l[0] ? 'page' : false }, Shop.icon(l[2]), l[1]));
     });
     document.body.insertBefore(header, document.body.firstChild);

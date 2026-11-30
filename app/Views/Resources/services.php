@@ -2,44 +2,144 @@
 <html lang="en">
 
 <head>
+
     <meta charset="UTF-8">
+
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
 
-    <title>Campus Resources</title>
+    <title>Campus Resources | Campus Platform</title>
+
+    <link rel="preconnect"
+          href="https://fonts.googleapis.com">
+
+    <link rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
+          rel="stylesheet">
+
+    <link rel="stylesheet"
+          href="/assets/css/styles.css">
+
+    <link rel="stylesheet"
+          href="/assets/css/resources.css">
+
 </head>
 
-<body>
+<body class="resources-page">
 
-    <h1>Campus Resources</h1>
+    <main class="booking-container resource-home">
 
-    <p>
-        Select a service to explore available appointments.
-    </p>
+        <header class="booking-header">
 
-    <div class="services-container">
+            <img
+                src="/assets/images/ashesi-logo.png"
+                alt="Ashesi University"
+                class="booking-logo"
+            >
 
-        <?php foreach ($services as $service): ?>
+            <h1>Campus Resources</h1>
 
-            <div class="service-card">
+            <p>
+                Explore campus services and book an
+                appointment with a service provider.
+            </p>
 
-                <h2>
-                    <?= htmlspecialchars($service["name"], ENT_QUOTES, "UTF-8") ?>
-                </h2>
+            <a href="/resources/bookings"
+               class="my-bookings-link">
+                My Bookings
+            </a>
 
-                <p>
-                    <?= htmlspecialchars($service["description"], ENT_QUOTES, "UTF-8") ?>
-                </p>
+        </header>
 
-                <a href="/resources/services/<?= (int) $service["id"] ?>/providers">
-                    View Providers
-                </a>
+        <!-- AVAILABLE SERVICES -->
+
+        <section class="booking-section">
+
+            <h2 class="section-heading">
+                Explore Available Services
+            </h2>
+
+            <div class="service-grid">
+
+                <?php if (empty($services)): ?>
+
+                    <p class="empty-state">
+                        No services are currently available.
+                    </p>
+
+                <?php else: ?>
+
+                    <?php foreach ($services as $service): ?>
+
+                        <a
+                            href="/resources/services/<?= (int) $service['id'] ?>/book"
+                            class="service-card resource-service-link"
+                        >
+
+                            <h3>
+                                <?= htmlspecialchars(
+                                    $service['name'],
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>
+                            </h3>
+
+                            <p>
+                                <?= htmlspecialchars(
+                                    $service['description'],
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>
+                            </p>
+
+                            <span class="service-card-action">
+
+                                Book a Session
+
+                                <span aria-hidden="true">
+                                    &rarr;
+                                </span>
+
+                            </span>
+
+                        </a>
+
+                    <?php endforeach; ?>
+
+                <?php endif; ?>
 
             </div>
 
-        <?php endforeach; ?>
+        </section>
 
-    </div>
+        <!-- APPOINTMENT MANAGEMENT -->
+
+        <div class="resource-help">
+
+            <h3>Manage your appointments</h3>
+
+            <p>
+                Already booked an appointment?
+                Visit My Bookings to view and manage
+                your appointments.
+            </p>
+
+            <a href="/resources/bookings"
+               class="my-bookings-link">
+                View My Bookings
+            </a>
+
+        </div>
+
+        <footer class="booking-footer">
+            Campus Platform | Campus Resources
+        </footer>
+
+    </main>
 
 </body>
+
 </html>

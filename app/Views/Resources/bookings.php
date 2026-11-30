@@ -1,14 +1,9 @@
-<?php
 
-declare(strict_types=1);
+<?php
 
 function escapeBooking(string $value): string
 {
-    return htmlspecialchars(
-        $value,
-        ENT_QUOTES,
-        'UTF-8'
-    );
+    return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 }
 
 function formatBookingDate(string $date): string
@@ -19,6 +14,48 @@ function formatBookingDate(string $date): string
 function formatBookingTime(string $time): string
 {
     return date('g:i A', strtotime($time));
+}
+
+function bookingStatusLabel(string $status): string
+{
+    return match ($status) {
+        'confirmed' => 'Confirmed',
+        'completed' => 'Completed',
+        'cancelled' => 'Cancelled',
+        'no_show' => 'No-Show',
+        default => ucfirst($status)
+    };
+}
+
+function bookingStatusClass(string $status): string
+{
+    return match ($status) {
+        'confirmed' => 'confirmed',
+        'completed' => 'completed',
+        'cancelled' => 'cancelled',
+        'no_show' => 'no-show',
+        default => 'unknown'
+    };
+}
+
+$upcomingBookings = $upcomingBookings ?? [];
+$bookingHistory = $bookingHistory ?? [];
+
+$upcomingCount = count($upcomingBookings);
+$historyCount = count($bookingHistory);
+
+$completedCount = 0;
+$cancelledCount = 0;
+
+foreach ($bookingHistory as $booking) {
+
+    if ($booking['status'] === 'completed') {
+        $completedCount++;
+    }
+
+    if ($booking['status'] === 'cancelled') {
+        $cancelledCount++;
+    }
 }
 
 ?>
@@ -35,185 +72,461 @@ function formatBookingTime(string $time): string
 
     <title>My Bookings | Campus Platform</title>
 
-    <script src="/campus-platform-fused/public/assets/js/resources.js" defer></script>
+    <link rel="preconnect"
+          href="https://fonts.googleapis.com">
+
+    <link rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossorigin>
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
+        rel="stylesheet"
+    >
+
+    <link rel="stylesheet"
+          href="/assets/css/styles.css">
+
+    <link rel="stylesheet"
+          href="/assets/css/my-bookings.css">
+
+    <script src="/assets/js/resources.js" defer></script>
 
 </head>
 
-<body>
+<body class="my-bookings-page">
 
-    <header>
+    <main class="my-bookings-container">
 
-        <h1>My Bookings</h1>
+        <!-- PAGE HEADER -->
 
-        <p>View and manage your campus resource appointments.</p>
+        <header class="my-bookings-header">
 
-        <nav>
-            <a href="/campus-platform-fused/public/resources">Browse Campus Resources</a>
+            <img
+                src="/assets/images/ashesi-logo.png"
+                alt="Ashesi University"
+                class="my-bookings-logo"
+            >
+
+            <h1>My Bookings</h1>
+
+            <p>
+                View and manage your campus resource appointments.
+            </p>
+
+            <div class="my-bookings-header-actions">
+
+                <a href="/resources"
+                   class="bookings-outline-button">
+                    &larr; Back to Campus Resources
+                </a>
+
+                <a href="/resources"
+                   class="bookings-primary-button">
+                    + Book an Appointment
+                </a>
+
+            </div>
+
+        </header>
+
+        <!-- USER FEEDBACK -->
+
+        <div
+            id="resource-message"
+            role="status"
+            aria-live="polite"
+        ></div>
+
+        <!-- BOOKING OVERVIEW -->
+
+        <section class="my-bookings-section">
+
+            <h2>Booking Overview</h2>
+
+            <div class="bookings-statistics">
+
+                <div class="bookings-stat-card stat-upcoming">
+
+                    <span>Upcoming</span>
+
+                    <strong><?= $upcomingCount ?></strong>
+
+                </div>
+
+                <div class="bookings-stat-card stat-completed">
+
+                    <span>Completed</span>
+
+                    <strong><?= $completedCount ?></strong>
+
+                </div>
+
+                <div class="bookings-stat-card stat-cancelled">
+
+                    <span>Cancelled</span>
+
+                    <strong><?= $cancelledCount ?></strong>
+
+                </div>
+
+                <div class="bookings-stat-card stat-total">
+
+                    <span>Total Bookings</span>
+
+                    <strong>
+                        <?= $upcomingCount + $historyCount ?>
+                    </strong>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- PAGE NAVIGATION -->
+
+        <nav
+            class="my-bookings-navigation"
+            aria-label="Booking sections"
+        >
+
+            <a href="#upcoming-appointments">
+                Upcoming Appointments
+            </a>
+
+            <a href="#appointment-history">
+                Appointment History
+            </a>
+
         </nav>
 
-    </header>
+        <!-- UPCOMING APPOINTMENTS -->
 
-    <hr>
+        <section
+            class="my-bookings-section"
+            id="upcoming-appointments"
+        >
 
-    <main>
+            <div class="bookings-section-heading">
 
-        <div id="resource-message" role="status"></div>
+                <h2>Upcoming Appointments</h2>
 
-        <!-- Upcoming appointments -->
+                <span class="bookings-count">
+                    <?= $upcomingCount ?>
+                </span>
 
-        <section>
+            </div>
 
-            <h2>Upcoming Appointments</h2>
+            <p class="bookings-section-description">
+                View and manage your scheduled appointments.
+            </p>
 
             <?php if (empty($upcomingBookings)): ?>
 
-                <p>You have no upcoming appointments.</p>
+                <div class="bookings-empty-state">
 
-                <a href="/campus-platform-fused/public/resources">Book an appointment</a>
+                    <h3>No upcoming appointments</h3>
+
+                    <p>
+                        You do not have any scheduled appointments.
+                        Browse campus resources to make a booking.
+                    </p>
+
+                    <a href="/resources"
+                       class="bookings-primary-button">
+                        Book an Appointment
+                    </a>
+
+                </div>
 
             <?php else: ?>
 
-                <?php foreach ($upcomingBookings as $booking): ?>
+                <div class="my-bookings-grid">
 
-                    <article>
+                    <?php foreach ($upcomingBookings as $booking): ?>
 
-                        <h3>
-                            <?= escapeBooking($booking['service_name']) ?>
-                        </h3>
+                        <article class="my-booking-card upcoming-card">
 
-                        <p>
-                            <strong>Provider:</strong>
-                            <?= escapeBooking($booking['provider_name']) ?>
-                        </p>
+                            <div class="my-booking-card-header">
 
-                        <p>
-                            <strong>Date:</strong>
-                            <?= formatBookingDate($booking['slot_date']) ?>
-                        </p>
+                                <h3>
+                                    <?= escapeBooking(
+                                        $booking['service_name']
+                                    ) ?>
+                                </h3>
 
-                        <p>
-                            <strong>Time:</strong>
+                                <span class="booking-status
+                                    booking-status-<?= bookingStatusClass(
+                                        $booking['status']
+                                    ) ?>">
 
-                            <?= formatBookingTime($booking['start_time']) ?>
+                                    <?= escapeBooking(
+                                        bookingStatusLabel(
+                                            $booking['status']
+                                        )
+                                    ) ?>
 
-                            -
+                                </span>
 
-                            <?= formatBookingTime($booking['end_time']) ?>
-                        </p>
+                            </div>
 
-                        <p>
-                            <strong>Booking ID:</strong>
-                            <?= (int) $booking['booking_id'] ?>
-                        </p>
+                            <p class="my-booking-provider">
 
-                        <p>
-                            <strong>Status:</strong>
+                                <?= escapeBooking(
+                                    $booking['provider_name']
+                                ) ?>
 
-                            <?= escapeBooking(
-                                ucfirst($booking['status'])
-                            ) ?>
-                        </p>
+                            </p>
 
-                        <button
-                            type="button"
-                            data-booking-id="<?= (int) $booking['booking_id'] ?>"
-                        >
-                            Cancel Appointment
-                        </button>
+                            <div class="booking-date-banner">
 
-                    </article>
+                                <span class="booking-date-day">
 
-                    <hr>
+                                    <?= date(
+                                        'd',
+                                        strtotime($booking['slot_date'])
+                                    ) ?>
 
-                <?php endforeach; ?>
+                                </span>
+
+                                <div class="booking-date-information">
+
+                                    <strong>
+                                        <?= formatBookingDate(
+                                            $booking['slot_date']
+                                        ) ?>
+                                    </strong>
+
+                                    <span>
+
+                                        <?= formatBookingTime(
+                                            $booking['start_time']
+                                        ) ?>
+
+                                        &ndash;
+
+                                        <?= formatBookingTime(
+                                            $booking['end_time']
+                                        ) ?>
+
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+                            <dl class="my-booking-details">
+
+                                <dt>Service</dt>
+
+                                <dd>
+                                    <?= escapeBooking(
+                                        $booking['service_name']
+                                    ) ?>
+                                </dd>
+
+                                <dt>Provider</dt>
+
+                                <dd>
+                                    <?= escapeBooking(
+                                        $booking['provider_name']
+                                    ) ?>
+                                </dd>
+
+                                <dt>Booking ID</dt>
+
+                                <dd>
+                                    #<?= (int) $booking['booking_id'] ?>
+                                </dd>
+
+                                <dt>Time Zone</dt>
+
+                                <dd>GMT / UTC+00:00</dd>
+
+                            </dl>
+
+                            <!-- APPOINTMENT ACTIONS -->
+
+                            <div class="my-booking-actions">
+
+                                <?php if ($booking['status'] === 'confirmed'): ?>
+
+                                    <a
+                                        href="/resources/bookings/<?= (int) $booking['booking_id'] ?>/reschedule"
+                                        class="bookings-primary-button"
+                                    >
+                                        Reschedule Appointment
+                                    </a>
+
+                                <?php endif; ?>
+
+                                <button
+                                    type="button"
+                                    class="bookings-danger-button"
+                                    data-booking-id="<?= (int) $booking['booking_id'] ?>"
+                                >
+                                    Cancel Appointment
+                                </button>
+
+                            </div>
+
+                        </article>
+
+                    <?php endforeach; ?>
+
+                </div>
 
             <?php endif; ?>
 
         </section>
 
-        <!-- Appointment history -->
+        <!-- APPOINTMENT HISTORY -->
 
-        <section>
+        <section
+            class="my-bookings-section"
+            id="appointment-history"
+        >
 
-            <h2>Appointment History</h2>
+            <div class="bookings-section-heading">
+
+                <h2>Appointment History</h2>
+
+                <span class="bookings-count">
+                    <?= $historyCount ?>
+                </span>
+
+            </div>
+
+            <p class="bookings-section-description">
+                Review your previous campus resource appointments.
+            </p>
 
             <?php if (empty($bookingHistory)): ?>
 
-                <p>You have no previous appointments.</p>
+                <div class="bookings-empty-state">
+
+                    <h3>No appointment history</h3>
+
+                    <p>
+                        Your previous appointments will appear here.
+                    </p>
+
+                </div>
 
             <?php else: ?>
 
-                <?php foreach ($bookingHistory as $booking): ?>
+                <div class="my-bookings-grid">
 
-                    <article>
+                    <?php foreach ($bookingHistory as $booking): ?>
 
-                        <h3>
-                            <?= escapeBooking($booking['service_name']) ?>
-                        </h3>
+                        <article class="my-booking-card history-card">
 
-                        <p>
-                            <strong>Provider:</strong>
-                            <?= escapeBooking($booking['provider_name']) ?>
-                        </p>
+                            <div class="my-booking-card-header">
 
-                        <p>
-                            <strong>Date:</strong>
-                            <?= formatBookingDate($booking['slot_date']) ?>
-                        </p>
+                                <h3>
+                                    <?= escapeBooking(
+                                        $booking['service_name']
+                                    ) ?>
+                                </h3>
 
-                        <p>
-                            <strong>Time:</strong>
+                                <span class="booking-status
+                                    booking-status-<?= bookingStatusClass(
+                                        $booking['status']
+                                    ) ?>">
 
-                            <?= formatBookingTime($booking['start_time']) ?>
+                                    <?= escapeBooking(
+                                        bookingStatusLabel(
+                                            $booking['status']
+                                        )
+                                    ) ?>
 
-                            -
+                                </span>
 
-                            <?= formatBookingTime($booking['end_time']) ?>
-                        </p>
+                            </div>
 
-                        <p>
-                            <strong>Booking ID:</strong>
-                            <?= (int) $booking['booking_id'] ?>
-                        </p>
-
-                        <p>
-                            <strong>Status:</strong>
-
-                            <?= escapeBooking(
-                                ucfirst($booking['status'])
-                            ) ?>
-                        </p>
-
-                        <?php if (!empty($booking['cancelled_at'])): ?>
-
-                            <p>
-                                <strong>Cancelled on:</strong>
+                            <p class="my-booking-provider">
 
                                 <?= escapeBooking(
-                                    date(
-                                        'd F Y, g:i A',
-                                        strtotime($booking['cancelled_at'])
-                                    )
+                                    $booking['provider_name']
                                 ) ?>
+
                             </p>
 
-                        <?php endif; ?>
+                            <dl class="my-booking-details">
 
-                    </article>
+                                <dt>Date</dt>
 
-                    <hr>
+                                <dd>
+                                    <?= formatBookingDate(
+                                        $booking['slot_date']
+                                    ) ?>
+                                </dd>
 
-                <?php endforeach; ?>
+                                <dt>Time</dt>
+
+                                <dd>
+
+                                    <?= formatBookingTime(
+                                        $booking['start_time']
+                                    ) ?>
+
+                                    &ndash;
+
+                                    <?= formatBookingTime(
+                                        $booking['end_time']
+                                    ) ?>
+
+                                </dd>
+
+                                <dt>Booking ID</dt>
+
+                                <dd>
+                                    #<?= (int) $booking['booking_id'] ?>
+                                </dd>
+
+                                <?php if (!empty($booking['cancelled_at'])): ?>
+
+                                    <dt>Cancelled on</dt>
+
+                                    <dd>
+
+                                        <?= escapeBooking(
+                                            date(
+                                                'd F Y, g:i A',
+                                                strtotime(
+                                                    $booking['cancelled_at']
+                                                )
+                                            )
+                                        ) ?>
+
+                                    </dd>
+
+                                <?php endif; ?>
+
+                            </dl>
+
+                        </article>
+
+                    <?php endforeach; ?>
+
+                </div>
 
             <?php endif; ?>
 
         </section>
 
-    </main>
+        <!-- FOOTER -->
 
-    <footer>
-        <p>Campus Platform | Campus Resources</p>
-    </footer>
+        <footer class="my-bookings-footer">
+
+            <p>Campus Platform | Campus Resources</p>
+
+            <p>All appointment times are displayed in Ghana time.</p>
+
+        </footer>
+
+    </main>
 
 </body>
 

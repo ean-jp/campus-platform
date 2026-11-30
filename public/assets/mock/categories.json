@@ -1,0 +1,30 @@
+{
+  "success": true,
+  "data": [
+    {
+      "id": 1,
+      "name": "Food & Meals",
+      "slug": "food-meals"
+    },
+    {
+      "id": 2,
+      "name": "Snacks & Drinks",
+      "slug": "snacks-drinks"
+    },
+    {
+      "id": 3,
+      "name": "Stationery & Books",
+      "slug": "stationery-books"
+    },
+    {
+      "id": 4,
+      "name": "Fashion & Accessories",
+      "slug": "fashion-accessories"
+    },
+    {
+      "id": 5,
+      "name": "Electronics & Gadgets",
+      "slug": "electronics-gadgets"
+    }
+  ]
+}

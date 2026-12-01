@@ -8,6 +8,7 @@ use App\Core\Response;
 use App\Models\LoginAttempt;
 use App\Models\User;
 use App\Services\MailService;
+use App\Services\RememberMeService;
 use App\Services\VerificationService;
 
 require_once dirname(__DIR__) . '/Core/Session.php';
@@ -177,7 +178,7 @@ final class AuthController
 
     // -------------------------------------------------------------- login
 
-    /** POST /auth/login  { email, password } */
+    /** POST /auth/login  { email, password, remember? } */
     public static function login(): void
     {
         $body = self::body();
@@ -185,6 +186,7 @@ final class AuthController
 
         $email    = strtolower(trim((string) ($body['email'] ?? '')));
         $password = (string) ($body['password'] ?? '');
+        $remember = filter_var($body['remember'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $ip       = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'; // never trust X-Forwarded-For here
 
         if ($email === '' || $password === '') {
@@ -224,6 +226,13 @@ final class AuthController
         }
 
         \Session::login(User::toSession($user)); // new session ID inside login()
+
+        if ($remember) {
+            RememberMeService::issue((int) $user['id']); // random token cookie, hash in the database
+        } else {
+            RememberMeService::clearCookie();            // not asked: drop any old cookie in this browser
+        }
+
         Response::success(['user' => self::publicUser($user)]);
     }
 
@@ -232,9 +241,95 @@ final class AuthController
     /** POST /auth/logout */
     public static function logout(): void
     {
-        \Session::start();
+        $user = \Session::user();
+        RememberMeService::forget($user ? (int) $user['id'] : null); // otherwise the cookie would log them straight back in
         \Session::destroy();
         Response::success(['message' => 'Logged out.']);
+    }
+
+    // ---------------------------------------------------- forgot password
+
+    /**
+     * POST /auth/forgot  { email }
+     * Emails a 6-digit reset code if the account exists. The answer is the same either way,
+     * so nobody can use this to find out which emails are registered. Calling it again
+     * is the "send a new code" button (one per minute).
+     */
+    public static function forgotPassword(): void
+    {
+        $body = self::body();
+        self::guardCsrf($body);
+
+        $email = strtolower(trim((string) ($body['email'] ?? '')));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) {
+            self::fail('VALIDATION', 'Enter a valid email address.', 422, ['email' => 'Enter a valid email address.']);
+        }
+
+        $user = User::findByEmail($email);
+        if ($user && $user['email_verified_at'] !== null && $user['status'] === 'active') {
+            $id = (int) $user['id'];
+            if (VerificationService::secondsUntilResend($id, 'password_reset') === 0) {
+                self::sendNewCode($id, $email, (string) $user['full_name'], 'password_reset');
+            }
+        }
+
+        Response::success([
+            'message'   => 'If an account exists for this email, a reset code is on its way.',
+            'resend_in' => VerificationService::RESEND_SECONDS,
+        ]);
+    }
+
+    /**
+     * POST /auth/reset  { email, code, password }
+     * Right code: save the new password, forget remembered devices, clear the failed-login lock.
+     * The user is NOT logged in automatically; they log in with the new password.
+     */
+    public static function resetPassword(): void
+    {
+        $body = self::body();
+        self::guardCsrf($body);
+
+        $email    = strtolower(trim((string) ($body['email'] ?? '')));
+        $code     = trim((string) ($body['code'] ?? ''));
+        $password = (string) ($body['password'] ?? '');
+
+        // Check the cheap things first so a typo in the password does not use up a code try.
+        $fields = [];
+        if (!preg_match('/^[0-9]{6}$/', $code)) {
+            $fields['code'] = 'The code is 6 digits.';
+        }
+        if (strlen($password) < 8 || strlen($password) > 72) {
+            $fields['password'] = 'Use a password of 8 to 72 characters.';
+        }
+        if ($fields) {
+            self::fail('VALIDATION', 'Please check the highlighted fields.', 422, $fields);
+        }
+
+        $user = User::findByEmail($email);
+        if (!$user || $user['email_verified_at'] === null) {
+            self::fail('INVALID_CODE', 'That code is not valid. Request a new one.', 422);
+        }
+
+        $id     = (int) $user['id'];
+        $result = VerificationService::verify($id, $email, 'password_reset', $code);
+        switch ($result['status']) {
+            case 'invalid':
+                $left = $result['remaining'];
+                self::fail('INVALID_CODE', "Wrong code. {$left} " . ($left === 1 ? 'try' : 'tries') . ' left.', 422, ['code' => 'Wrong code.']);
+                break;
+            case 'expired':
+                self::fail('CODE_EXPIRED', 'That code has expired. Request a new one.', 422);
+                break;
+            case 'locked':
+                self::fail('TOO_MANY_ATTEMPTS', 'Too many wrong tries. Request a new code.', 429);
+                break;
+        }
+
+        User::updatePasswordHash($id, password_hash($password, PASSWORD_DEFAULT));
+        User::setRememberTokenHash($id, null);   // a stolen "remember me" cookie stops working
+        LoginAttempt::clearFailures($email);     // they may have been locked out by failed tries
+
+        Response::success(['message' => 'Your password has been changed. You can log in now.']);
     }
 
     // ----------------------------------------------------------------- me

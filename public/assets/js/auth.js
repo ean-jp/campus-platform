@@ -95,8 +95,11 @@
       UI.fieldErrors(form, errs);
       if (Object.keys(errs).length) return;
 
+      var rememberBox = field('remember');
+      var remember = !!(rememberBox && rememberBox.checked);
+
       UI.run(btn, function () {
-        return call(function () { return API.post('/auth/login', { email: email, password: password }, OPTS); });
+        return call(function () { return API.post('/auth/login', { email: email, password: password, remember: remember }, OPTS); });
       }, 'Logging in…').then(function () {
         location.href = nextUrl();
       }, function (err) {
@@ -229,7 +232,118 @@
     });
   }
 
+  // ----------------------------------------------------------------- forgot
+  // Step 1: email -> we send a code. Step 2: code + new password -> password changed.
+  // This page has TWO forms, so it does not use the shared `form`.
+  function initForgot() {
+    var emailForm = document.getElementById('forgot-form');
+    var resetForm = document.getElementById('reset-form');
+    var stepEmail = document.getElementById('step-email');
+    var stepReset = document.getElementById('step-reset');
+    var emailBtn = emailForm.querySelector('button[type="submit"]');
+    var resetBtn = resetForm.querySelector('button[type="submit"]');
+    var resendBtn = document.getElementById('resend');
+    var codeInput = resetForm.elements['code'];
+    var pendingEmail = '';
+    var timer = null;
+
+    function failOn(f, err) {
+      if (err && err.fields) UI.fieldErrors(f, err.fields);
+      UI.error((err && err.message) || 'Something went wrong. Please try again.');
+    }
+
+    function show(step) {
+      stepEmail.hidden = step !== 'email';
+      stepReset.hidden = step !== 'reset';
+    }
+
+    function startCooldown(seconds) {
+      clearInterval(timer);
+      var end = Date.now() + seconds * 1000;
+      function tick() {
+        var left = Math.ceil((end - Date.now()) / 1000);
+        if (left <= 0) {
+          clearInterval(timer);
+          resendBtn.disabled = false;
+          resendBtn.textContent = 'Send a new code';
+          return;
+        }
+        resendBtn.disabled = true;
+        resendBtn.textContent = 'Send a new code (' + left + 's)';
+      }
+      tick();
+      timer = setInterval(tick, 500);
+    }
+
+    // Used by "Send code" and "Send a new code". The server answers the same way for every email.
+    function sendCode(email) {
+      return call(function () { return API.post('/auth/forgot', { email: email }, OPTS); });
+    }
+
+    emailForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var email = emailForm.elements['email'].value.trim().toLowerCase();
+      var errs = {};
+      if (!/^\S+@\S+\.\S+$/.test(email)) errs.email = 'Enter a valid email address.';
+      UI.fieldErrors(emailForm, errs);
+      if (Object.keys(errs).length) return;
+
+      UI.run(emailBtn, function () { return sendCode(email); }, 'Sending…').then(function (data) {
+        pendingEmail = email;
+        document.getElementById('sent-to').textContent = email;
+        codeInput.value = '';
+        show('reset');
+        codeInput.focus();
+        startCooldown((data && data.resend_in) || 60);
+      }, function (err) { failOn(emailForm, err); });
+    });
+
+    codeInput.addEventListener('input', function () {
+      codeInput.value = codeInput.value.replace(/\D/g, '').slice(0, 6);
+    });
+
+    resendBtn.addEventListener('click', function () {
+      resendBtn.disabled = true;
+      sendCode(pendingEmail).then(function (data) {
+        UI.success('If the account exists, a new code is on its way.');
+        startCooldown((data && data.resend_in) || 60);
+      }, function (err) { failOn(resetForm, err); startCooldown(5); });
+    });
+
+    document.getElementById('change-email').addEventListener('click', function (e) {
+      e.preventDefault();
+      clearInterval(timer);
+      show('email');
+      emailForm.elements['email'].focus();
+    });
+
+    resetForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var code = codeInput.value.trim();
+      var password = resetForm.elements['password'].value;
+      var errs = {};
+      if (!/^\d{6}$/.test(code)) errs.code = 'Enter the 6-digit code.';
+      if (password.length < 8 || password.length > 72) errs.password = 'Use a password of 8 to 72 characters.';
+      if (resetForm.elements['password2'].value !== password) errs.password2 = 'The passwords do not match.';
+      UI.fieldErrors(resetForm, errs);
+      if (Object.keys(errs).length) return;
+
+      UI.run(resetBtn, function () {
+        return call(function () { return API.post('/auth/reset', { email: pendingEmail, code: code, password: password }, OPTS); });
+      }, 'Saving…').then(function () {
+        UI.success('Password changed. Please log in.');
+        setTimeout(function () { go('login-email.html'); }, 1200);
+      }, function (err) {
+        failOn(resetForm, err);
+        if (err && (err.code === 'CODE_EXPIRED' || err.code === 'TOO_MANY_ATTEMPTS')) codeInput.value = '';
+      });
+    });
+
+    emailForm.elements['email'].focus();
+  }
+
   // ------------------------------------------------------------------ start
+  if (page === 'forgot') { initForgot(); return; }
   if (!form) return;
   if (page === 'login') initLogin();
   else if (page === 'signup') initSignup();

@@ -215,19 +215,23 @@ final class VendorMailService
         string $shopName,
         string $buyerName,
         array $items,
-        string $total,
+        string|float|int $total,
         string $fulfilment
     ): bool {
+        // Format numeric totals as GH₵ strings so callers can pass float or formatted text.
+        $totalText = is_numeric($total) ? 'GH₵ ' . number_format((float) $total, 2) : (string) $total;
         $shop = htmlspecialchars($shopName, ENT_QUOTES, 'UTF-8');
         $buyer = htmlspecialchars($buyerName, ENT_QUOTES, 'UTF-8');
         $orderUrl = self::siteUrl("vendor/orders.html#order-{$orderId}");
         $fulfilmentText = ucfirst($fulfilment);
 
+        // Build itemized rows with quantity, item name, and formatted line total.
         $itemsRows = '';
         foreach ($items as $item) {
             $name = htmlspecialchars($item['item_name'] ?? $item['name'] ?? 'Item', ENT_QUOTES, 'UTF-8');
             $qty  = (int) ($item['quantity'] ?? 1);
-            $lineTotal = htmlspecialchars((string) ($item['line_total'] ?? ''), ENT_QUOTES, 'UTF-8');
+            $rawLine = $item['line_total'] ?? '';
+            $lineTotal = htmlspecialchars(is_numeric($rawLine) ? 'GH₵ ' . number_format((float) $rawLine, 2) : (string) $rawLine, ENT_QUOTES, 'UTF-8');
             $itemsRows .= "
             <tr>
               <td style='padding: 8px 0; border-bottom: 1px dashed #e7e4de; color: #222;'>{$qty} × {$name}</td>
@@ -251,7 +255,7 @@ final class VendorMailService
                 {$itemsRows}
                 <tr>
                   <td style='padding: 12px 0 0; font-weight: 700; color: #111; font-size: 15px;'>Total:</td>
-                  <td style='padding: 12px 0 0; font-weight: 800; color: #AD3537; font-size: 16px; text-align: right;'>{$total}</td>
+                  <td style='padding: 12px 0 0; font-weight: 800; color: #AD3537; font-size: 16px; text-align: right;'>{$totalText}</td>
                 </tr>
                 <tr>
                   <td style='padding: 8px 0 0; color: #666;'>Fulfilment:</td>
@@ -364,5 +368,88 @@ final class VendorMailService
         </div>";
 
         return self::send($vendorEmail, $vendorName, "New {$rating}★ Rating on {$itemName} - {$shopName}", $html);
+    }
+
+    /**
+     * 6. Order confirmation email sent to the Student / Buyer after checkout.
+     * Includes itemized receipt, fulfilment info, and the 4-digit pickup code.
+     */
+    public static function sendOrderConfirmationToBuyer(
+        string $buyerEmail,
+        string $buyerName,
+        int $orderId,
+        string $shopName,
+        array $items,
+        string|float|int $total,
+        string $fulfilment,
+        string $pickupCode,
+        ?string $deliverySpot = null
+    ): bool {
+        // Escape dynamic fields and format numeric total/line totals as GH₵ strings.
+        $totalText = is_numeric($total) ? 'GH₵ ' . number_format((float) $total, 2) : (string) $total;
+        $name = htmlspecialchars($buyerName ?: 'Customer', ENT_QUOTES, 'UTF-8');
+        $shop = htmlspecialchars($shopName, ENT_QUOTES, 'UTF-8');
+        $code = htmlspecialchars($pickupCode, ENT_QUOTES, 'UTF-8');
+        $trackUrl = self::siteUrl("shop/order.html?id={$orderId}");
+        $fulfilmentText = $fulfilment === 'delivery' && $deliverySpot
+            ? 'Delivery (' . htmlspecialchars($deliverySpot, ENT_QUOTES, 'UTF-8') . ')'
+            : 'Campus Pickup';
+
+        // Build itemized receipt rows with quantity, item name, and line total.
+        $itemsRows = '';
+        foreach ($items as $item) {
+            $itemName = htmlspecialchars($item['item_name'] ?? $item['name'] ?? 'Item', ENT_QUOTES, 'UTF-8');
+            $qty = (int) ($item['quantity'] ?? 1);
+            $rawLine = $item['line_total'] ?? '';
+            $lineTotal = htmlspecialchars(is_numeric($rawLine) ? 'GH₵ ' . number_format((float) $rawLine, 2) : (string) $rawLine, ENT_QUOTES, 'UTF-8');
+            $itemsRows .= "
+            <tr>
+              <td style='padding: 8px 0; border-bottom: 1px dashed #e7e4de; color: #222;'>{$qty} × {$itemName}</td>
+              <td style='padding: 8px 0; border-bottom: 1px dashed #e7e4de; text-align: right; font-weight: 600; color: #222;'>{$lineTotal}</td>
+            </tr>";
+        }
+
+        // Compose the Ashesi-branded order confirmation email with pickup verification code.
+        $html = "
+        <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e7e4de; border-radius: 12px; overflow: hidden;'>
+          <div style='background: #AD3537; padding: 24px; text-align: center; color: #ffffff;'>
+            <h2 style='margin: 0; font-size: 22px; font-weight: 700;'>Ashesi Campus Platform</h2>
+            <p style='margin: 6px 0 0; opacity: 0.9; font-size: 14px;'>Order Confirmation #{$orderId}</p>
+          </div>
+          <div style='padding: 28px 24px;'>
+            <p style='font-size: 16px; color: #111; margin-top: 0;'>Hi {$name},</p>
+            <p style='font-size: 15px; color: #444; line-height: 1.5;'>
+              Your order <strong style='color:#111;'>#{$orderId}</strong> from <strong>{$shop}</strong> has been placed!
+            </p>
+            <div style='background: #f9ecec; border: 1px solid #f2d5d5; border-radius: 10px; padding: 16px; margin: 18px 0; text-align: center;'>
+              <div style='font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #AD3537;'>Your 4-Digit Pickup Code</div>
+              <div style='font-size: 30px; font-weight: 800; letter-spacing: 6px; color: #111; margin-top: 4px;'>{$code}</div>
+              <div style='font-size: 12.5px; color: #555; margin-top: 4px;'>Share this code with the vendor when collecting your order.</div>
+            </div>
+            <div style='background: #f7f6f3; border-radius: 10px; padding: 18px; margin: 20px 0;'>
+              <table style='width: 100%; border-collapse: collapse; font-size: 14px;'>
+                {$itemsRows}
+                <tr>
+                  <td style='padding: 12px 0 0; font-weight: 700; color: #111; font-size: 15px;'>Total (Pay on Delivery/Pickup):</td>
+                  <td style='padding: 12px 0 0; font-weight: 800; color: #AD3537; font-size: 16px; text-align: right;'>{$totalText}</td>
+                </tr>
+                <tr>
+                  <td style='padding: 8px 0 0; color: #666;'>Fulfilment:</td>
+                  <td style='padding: 8px 0 0; font-weight: 600; color: #111; text-align: right;'>{$fulfilmentText}</td>
+                </tr>
+              </table>
+            </div>
+            <div style='text-align: center; margin: 26px 0 10px;'>
+              <a href='{$trackUrl}' style='display: inline-block; background: #AD3537; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 15px; padding: 13px 28px; border-radius: 8px; box-shadow: 0 4px 12px rgba(173,53,55,0.3);'>
+                Track Order #{$orderId}
+              </a>
+            </div>
+          </div>
+          <div style='background: #f7f6f3; padding: 16px 24px; text-align: center; font-size: 12px; color: #888; border-top: 1px solid #e7e4de;'>
+            © " . date('Y') . " Ashesi University · Campus Platform
+          </div>
+        </div>";
+
+        return self::send($buyerEmail, $buyerName, "[Campus Platform] Order #{$orderId} Confirmed - {$shopName}", $html);
     }
 }

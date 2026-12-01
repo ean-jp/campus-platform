@@ -20,7 +20,6 @@ final class BookingMailService
 
         $db = Database::connection();
 
-        // Check the user's primary email address.
         $stmt = $db->prepare(
             "SELECT email
              FROM users
@@ -38,7 +37,6 @@ final class BookingMailService
             return $email;
         }
 
-        // Check verified linked Ashesi email addresses.
         $stmt = $db->prepare(
             "SELECT ue.email
              FROM user_emails ue
@@ -100,6 +98,7 @@ final class BookingMailService
             "SELECT
                 b.id AS booking_id,
                 b.user_id,
+                b.slot_id,
                 b.status,
                 u.full_name AS student_name,
                 t.slot_date,
@@ -107,19 +106,29 @@ final class BookingMailService
                 t.end_time,
                 p.name AS provider_name,
                 s.name AS service_name
+
              FROM bookings b
+
              INNER JOIN users u
                 ON b.user_id = u.id
+
              INNER JOIN time_slots t
                 ON b.slot_id = t.id
+
              INNER JOIN providers p
                 ON t.provider_id = p.id
+
              INNER JOIN resource_services s
                 ON p.service_id = s.id
+
              WHERE b.id = ?
              AND b.status = 'confirmed'
              AND u.status = 'active'
-             AND TIMESTAMP(t.slot_date, t.start_time) > NOW()
+             AND TIMESTAMP(
+                 t.slot_date,
+                 t.start_time
+             ) > UTC_TIMESTAMP()
+
              LIMIT 1"
         );
 
@@ -129,7 +138,7 @@ final class BookingMailService
     }
 
     // ==========================================
-    // HTML ESCAPING
+    // HTML ESCAPING AND DATE FORMATTING
     // ==========================================
 
     private static function escapeHtml(
@@ -143,6 +152,26 @@ final class BookingMailService
         );
     }
 
+    private static function formatDate(
+        string $date
+    ): string {
+
+        return date(
+            'l, F j, Y',
+            strtotime($date)
+        );
+    }
+
+    private static function formatTime(
+        string $time
+    ): string {
+
+        return date(
+            'g:i A',
+            strtotime($time)
+        );
+    }
+
     // ==========================================
     // BOOKING CONFIRMATION EMAIL
     // ==========================================
@@ -153,7 +182,7 @@ final class BookingMailService
 
         return self::sendBookingNotification(
             $bookingId,
-            false
+            'confirmation'
         );
     }
 
@@ -167,7 +196,25 @@ final class BookingMailService
 
         return self::sendBookingNotification(
             $bookingId,
-            true
+            'reminder'
+        );
+    }
+
+    // ==========================================
+    // RESCHEDULING CONFIRMATION EMAIL
+    // ==========================================
+
+    public static function sendReschedulingConfirmation(
+        int $bookingId,
+        array $previousAppointment,
+        array $newAppointment
+    ): bool {
+
+        return self::sendBookingNotification(
+            $bookingId,
+            'rescheduling',
+            $previousAppointment,
+            $newAppointment
         );
     }
 
@@ -177,7 +224,9 @@ final class BookingMailService
 
     private static function sendBookingNotification(
         int $bookingId,
-        bool $isReminder
+        string $type,
+        ?array $previousAppointment = null,
+        ?array $newAppointment = null
     ): bool {
 
         try {
@@ -205,26 +254,31 @@ final class BookingMailService
             }
 
             $name = $booking['student_name'];
-
-            $date = date(
-                'l, F j, Y',
-                strtotime($booking['slot_date'])
-            );
-
-            $start = date(
-                'g:i A',
-                strtotime($booking['start_time'])
-            );
-
-            $end = date(
-                'g:i A',
-                strtotime($booking['end_time'])
-            );
-
             $provider = $booking['provider_name'];
             $service = $booking['service_name'];
 
-            if ($isReminder) {
+            $date = self::formatDate(
+                $booking['slot_date']
+            );
+
+            $start = self::formatTime(
+                $booking['start_time']
+            );
+
+            $end = self::formatTime(
+                $booking['end_time']
+            );
+
+            $previousHtml = '';
+            $previousText = '';
+
+            $appointmentLabel = 'Appointment Details';
+
+            // ======================================
+            // REMINDER NOTIFICATION
+            // ======================================
+
+            if ($type === 'reminder') {
 
                 $subject =
                     'Campus Platform - Appointment Reminder';
@@ -235,7 +289,130 @@ final class BookingMailService
                     'This is a reminder of your upcoming '
                     . 'campus resource appointment.';
 
-            } else {
+            // ======================================
+            // RESCHEDULING NOTIFICATION
+            // ======================================
+
+            } elseif ($type === 'rescheduling') {
+
+                if (
+                    $previousAppointment === null ||
+                    $newAppointment === null
+                ) {
+                    return false;
+                }
+
+                foreach (
+                    ['slot_id', 'slot_date', 'start_time', 'end_time']
+                    as $field
+                ) {
+
+                    if (
+                        !isset($previousAppointment[$field]) ||
+                        !isset($newAppointment[$field])
+                    ) {
+                        return false;
+                    }
+                }
+
+                // Avoid sending an outdated notification
+                // if another rescheduling operation occurred.
+
+                if (
+                    (int) $booking['slot_id'] !==
+                    (int) $newAppointment['slot_id']
+                ) {
+
+                    error_log(
+                        'BookingMailService: Booking changed '
+                        . 'before notification for booking '
+                        . $bookingId
+                    );
+
+                    return false;
+                }
+
+                $subject =
+                    'Campus Platform - Appointment Rescheduled';
+
+                $heading = 'Appointment Rescheduled';
+
+                $message =
+                    'Your campus resource appointment '
+                    . 'has been successfully rescheduled. '
+                    . 'Your original booking reference remains unchanged.';
+
+                $appointmentLabel =
+                    'New Appointment Details';
+
+                $oldDate = self::formatDate(
+                    $previousAppointment['slot_date']
+                );
+
+                $oldStart = self::formatTime(
+                    $previousAppointment['start_time']
+                );
+
+                $oldEnd = self::formatTime(
+                    $previousAppointment['end_time']
+                );
+
+                $date = self::formatDate(
+                    $newAppointment['slot_date']
+                );
+
+                $start = self::formatTime(
+                    $newAppointment['start_time']
+                );
+
+                $end = self::formatTime(
+                    $newAppointment['end_time']
+                );
+
+                $safeOldDate = self::escapeHtml($oldDate);
+                $safeOldStart = self::escapeHtml($oldStart);
+                $safeOldEnd = self::escapeHtml($oldEnd);
+
+                $previousText =
+                    "Previous Appointment:\n"
+                    . "Date: {$oldDate}\n"
+                    . "Time: {$oldStart} - {$oldEnd}\n\n";
+
+                $previousHtml = <<<HTML
+
+<div style="background-color: #fff1f1;
+            border-left: 4px solid #982b2b;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;">
+
+    <h3 style="margin-top: 0; color: #982b2b;">
+        Previous Appointment
+    </h3>
+
+    <p>
+        <strong>Date:</strong>
+        {$safeOldDate}
+    </p>
+
+    <p>
+        <strong>Time:</strong>
+        {$safeOldStart} - {$safeOldEnd}
+    </p>
+
+    <p style="color: #777777; margin-bottom: 0;">
+        This appointment time is no longer reserved for you.
+    </p>
+
+</div>
+
+HTML;
+
+            // ======================================
+            // BOOKING CONFIRMATION
+            // ======================================
+
+            } elseif ($type === 'confirmation') {
 
                 $subject =
                     'Campus Platform - Booking Confirmation';
@@ -245,23 +422,36 @@ final class BookingMailService
                 $message =
                     'Your campus resource appointment '
                     . 'has been successfully booked.';
+
+            } else {
+
+                return false;
             }
 
-            // Plain-text email.
+            // ======================================
+            // PLAIN-TEXT EMAIL
+            // ======================================
+
             $text =
                 "Hi {$name},\n\n"
                 . "{$message}\n\n"
                 . "Booking ID: {$bookingId}\n"
                 . "Service: {$service}\n"
-                . "Provider: {$provider}\n"
+                . "Provider: {$provider}\n\n"
+                . $previousText
+                . "{$appointmentLabel}:\n"
                 . "Date: {$date}\n"
-                . "Time: {$start} - {$end}\n\n"
+                . "Time: {$start} - {$end}\n"
+                . "Time Zone: GMT / UTC+00:00\n\n"
                 . "Visit My Bookings on Campus Platform "
                 . "to manage your appointment.\n\n"
                 . "Regards,\n"
                 . "Campus Platform";
 
-            // Escape database values for HTML output.
+            // ======================================
+            // ESCAPE HTML VALUES
+            // ======================================
+
             $safeName = self::escapeHtml($name);
             $safeService = self::escapeHtml($service);
             $safeProvider = self::escapeHtml($provider);
@@ -269,10 +459,20 @@ final class BookingMailService
             $safeStart = self::escapeHtml($start);
             $safeEnd = self::escapeHtml($end);
 
-            // HTML email.
+            $safeHeading = self::escapeHtml($heading);
+            $safeMessage = self::escapeHtml($message);
+
+            $safeAppointmentLabel =
+                self::escapeHtml($appointmentLabel);
+
+            // ======================================
+            // HTML EMAIL
+            // ======================================
+
             $html = <<<HTML
 <!DOCTYPE html>
 <html lang="en">
+
 <body style="font-family: Arial, sans-serif;
              background-color: #f4f4f4;
              padding: 24px;
@@ -298,19 +498,20 @@ final class BookingMailService
 
         <div style="padding: 24px;">
 
-            <h2>{$heading}</h2>
+            <h2>{$safeHeading}</h2>
 
             <p>Hi {$safeName},</p>
 
-            <p>{$message}</p>
+            <p>{$safeMessage}</p>
 
             <div style="background-color: #f5f5f5;
                         padding: 20px;
+                        margin-bottom: 20px;
                         border-radius: 8px;">
 
                 <p>
                     <strong>Booking ID:</strong>
-                    {$bookingId}
+                    #{$bookingId}
                 </p>
 
                 <p>
@@ -323,6 +524,19 @@ final class BookingMailService
                     {$safeProvider}
                 </p>
 
+            </div>
+
+            {$previousHtml}
+
+            <div style="background-color: #edf7ef;
+                        border-left: 4px solid #32834b;
+                        padding: 20px;
+                        border-radius: 8px;">
+
+                <h3 style="margin-top: 0; color: #28683b;">
+                    {$safeAppointmentLabel}
+                </h3>
+
                 <p>
                     <strong>Date:</strong>
                     {$safeDate}
@@ -331,6 +545,16 @@ final class BookingMailService
                 <p>
                     <strong>Time:</strong>
                     {$safeStart} - {$safeEnd}
+                </p>
+
+                <p>
+                    <strong>Time Zone:</strong>
+                    GMT / UTC+00:00
+                </p>
+
+                <p style="margin-bottom: 0;">
+                    <strong>Status:</strong>
+                    Confirmed
                 </p>
 
             </div>
@@ -359,6 +583,7 @@ final class BookingMailService
     </div>
 
 </body>
+
 </html>
 HTML;
 
@@ -416,11 +641,12 @@ HTML;
         );
 
         // Validate SMTP configuration.
+
         if (
-            $host === ''
-            || $user === ''
-            || $password === ''
-            || $from === ''
+            $host === '' ||
+            $user === '' ||
+            $password === '' ||
+            $from === ''
         ) {
 
             error_log(
@@ -432,6 +658,7 @@ HTML;
         }
 
         // Locate Composer's autoloader.
+
         $base = defined('BASE_PATH')
             ? BASE_PATH
             : dirname(__DIR__, 2);
@@ -480,9 +707,10 @@ HTML;
             $mail->CharSet = 'UTF-8';
 
             // Configure secure SMTP encryption.
+
             if (
-                $encryption === 'ssl'
-                || $encryption === 'smtps'
+                $encryption === 'ssl' ||
+                $encryption === 'smtps'
             ) {
 
                 $mail->SMTPSecure =

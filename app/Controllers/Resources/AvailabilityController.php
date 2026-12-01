@@ -17,6 +17,8 @@ require_once BASE_PATH . '/app/Middleware/AuthMiddleware.php';
 
 final class AvailabilityController
 {
+    private const MAX_BULK_SLOTS = 3000;
+
     // ==========================================
     // PROVIDER AUTHENTICATION
     // ==========================================
@@ -93,7 +95,10 @@ final class AvailabilityController
 
         if (!$id) {
 
-            Response::error('Invalid identifier', 400);
+            Response::error(
+                'Invalid identifier',
+                400
+            );
         }
 
         return (int) $id;
@@ -140,6 +145,62 @@ final class AvailabilityController
     }
 
     // ==========================================
+    // VALIDATE SLOT DATA
+    // ==========================================
+
+    private static function validateSlot(array $slot): array
+    {
+        if (!isset(
+            $slot['slot_date'],
+            $slot['start_time'],
+            $slot['end_time']
+        ) ||
+            !is_string($slot['slot_date']) ||
+            !is_string($slot['start_time']) ||
+            !is_string($slot['end_time'])) {
+
+            Response::error(
+                'Date, start time and end time are required',
+                400
+            );
+        }
+
+        $date = trim($slot['slot_date']);
+
+        $startTime = self::normalizeTime(
+            trim($slot['start_time'])
+        );
+
+        $endTime = self::normalizeTime(
+            trim($slot['end_time'])
+        );
+
+        if (!self::validDate($date) ||
+            $startTime === null ||
+            $endTime === null) {
+
+            Response::error(
+                'Invalid appointment date or time',
+                400
+            );
+        }
+
+        if ($endTime <= $startTime) {
+
+            Response::error(
+                'End time must be after start time',
+                400
+            );
+        }
+
+        return [
+            'slot_date' => $date,
+            'start_time' => $startTime,
+            'end_time' => $endTime
+        ];
+    }
+
+    // ==========================================
     // LOCK OWNED PROVIDER PROFILE
     // ==========================================
 
@@ -174,7 +235,100 @@ final class AvailabilityController
     }
 
     // ==========================================
-    // CREATE APPOINTMENT SLOT
+    // CHECK WHETHER SLOT IS IN THE FUTURE
+    // ==========================================
+
+    private static function isFutureSlot(
+        PDO $db,
+        string $date,
+        string $startTime
+    ): bool {
+
+        $stmt = $db->prepare(
+            "SELECT TIMESTAMP(?, ?) > UTC_TIMESTAMP()"
+        );
+
+        $stmt->execute([
+            $date,
+            $startTime
+        ]);
+
+        return (int) $stmt->fetchColumn() === 1;
+    }
+
+    // ==========================================
+    // CHECK FOR OVERLAPPING APPOINTMENTS
+    // ==========================================
+
+    private static function hasOverlap(
+        PDO $db,
+        int $providerId,
+        string $date,
+        string $startTime,
+        string $endTime
+    ): bool {
+
+        $stmt = $db->prepare(
+            "SELECT id
+
+             FROM time_slots
+
+             WHERE provider_id = ?
+             AND slot_date = ?
+             AND start_time < ?
+             AND end_time > ?
+
+             LIMIT 1
+
+             FOR UPDATE"
+        );
+
+        $stmt->execute([
+            $providerId,
+            $date,
+            $endTime,
+            $startTime
+        ]);
+
+        return $stmt->fetchColumn() !== false;
+    }
+
+    // ==========================================
+    // INSERT APPOINTMENT SLOT
+    // ==========================================
+
+    private static function insertSlot(
+        PDO $db,
+        int $providerId,
+        string $date,
+        string $startTime,
+        string $endTime
+    ): int {
+
+        $stmt = $db->prepare(
+            "INSERT INTO time_slots (
+                provider_id,
+                slot_date,
+                start_time,
+                end_time,
+                is_booked
+            )
+
+            VALUES (?, ?, ?, ?, 0)"
+        );
+
+        $stmt->execute([
+            $providerId,
+            $date,
+            $startTime,
+            $endTime
+        ]);
+
+        return (int) $db->lastInsertId();
+    }
+
+    // ==========================================
+    // CREATE INDIVIDUAL APPOINTMENT SLOT
     // ==========================================
 
     public static function create(array $params): void
@@ -187,48 +341,13 @@ final class AvailabilityController
             $body['provider_id'] ?? null
         );
 
-        if (!isset(
-            $body['slot_date'],
-            $body['start_time'],
-            $body['end_time']
-        ) ||
-            !is_string($body['slot_date']) ||
-            !is_string($body['start_time']) ||
-            !is_string($body['end_time'])) {
+        $slot = self::validateSlot($body);
 
-            Response::error(
-                'Date, start time and end time are required',
-                400
-            );
-        }
+        $date = $slot['slot_date'];
 
-        $date = trim($body['slot_date']);
+        $startTime = $slot['start_time'];
 
-        $startTime = self::normalizeTime(
-            trim($body['start_time'])
-        );
-
-        $endTime = self::normalizeTime(
-            trim($body['end_time'])
-        );
-
-        if (!self::validDate($date) ||
-            $startTime === null ||
-            $endTime === null) {
-
-            Response::error(
-                'Invalid appointment date or time',
-                400
-            );
-        }
-
-        if ($endTime <= $startTime) {
-
-            Response::error(
-                'End time must be after start time',
-                400
-            );
-        }
+        $endTime = $slot['end_time'];
 
         $db = Database::connection();
 
@@ -250,18 +369,11 @@ final class AvailabilityController
                 );
             }
 
-            // Reject appointments in the past.
-
-            $stmt = $db->prepare(
-                "SELECT TIMESTAMP(?, ?) > NOW()"
-            );
-
-            $stmt->execute([
+            if (!self::isFutureSlot(
+                $db,
                 $date,
                 $startTime
-            ]);
-
-            if ((int) $stmt->fetchColumn() !== 1) {
+            )) {
 
                 $db->rollBack();
 
@@ -271,31 +383,13 @@ final class AvailabilityController
                 );
             }
 
-            // Detect overlapping appointment slots.
-
-            $stmt = $db->prepare(
-                "SELECT id
-
-                 FROM time_slots
-
-                 WHERE provider_id = ?
-                 AND slot_date = ?
-                 AND start_time < ?
-                 AND end_time > ?
-
-                 LIMIT 1
-
-                 FOR UPDATE"
-            );
-
-            $stmt->execute([
+            if (self::hasOverlap(
+                $db,
                 $providerId,
                 $date,
-                $endTime,
-                $startTime
-            ]);
-
-            if ($stmt->fetchColumn() !== false) {
+                $startTime,
+                $endTime
+            )) {
 
                 $db->rollBack();
 
@@ -305,28 +399,13 @@ final class AvailabilityController
                 );
             }
 
-            // Insert the available appointment.
-
-            $stmt = $db->prepare(
-                "INSERT INTO time_slots (
-                    provider_id,
-                    slot_date,
-                    start_time,
-                    end_time,
-                    is_booked
-                )
-
-                VALUES (?, ?, ?, ?, 0)"
-            );
-
-            $stmt->execute([
+            $slotId = self::insertSlot(
+                $db,
                 $providerId,
                 $date,
                 $startTime,
                 $endTime
-            ]);
-
-            $slotId = (int) $db->lastInsertId();
+            );
 
             $db->commit();
 
@@ -360,6 +439,284 @@ final class AvailabilityController
     }
 
     // ==========================================
+    // CREATE BULK MONTHLY AVAILABILITY
+    // ==========================================
+
+    public static function createBulk(array $params): void
+    {
+        $userId = self::requireEligibleProvider();
+
+        $body = self::getProtectedBody();
+
+        $providerId = self::validateId(
+            $body['provider_id'] ?? null
+        );
+
+        $requestedSlots = $body['slots'] ?? null;
+
+        // Validate the submitted slot collection.
+
+        if (!is_array($requestedSlots) ||
+            !array_is_list($requestedSlots) ||
+            empty($requestedSlots)) {
+
+            Response::error(
+                'At least one appointment slot is required',
+                400
+            );
+        }
+
+        if (count($requestedSlots) > self::MAX_BULK_SLOTS) {
+
+            Response::error(
+                'A maximum of 3000 slots can be published at once',
+                400
+            );
+        }
+
+        $validatedSlots = [];
+
+        $selectedMonth = null;
+
+        // Validate every slot before modifying the database.
+
+        foreach ($requestedSlots as $slot) {
+
+            if (!is_array($slot)) {
+
+                Response::error(
+                    'Invalid appointment slot structure',
+                    400
+                );
+            }
+
+            $validated = self::validateSlot($slot);
+
+            $slotMonth = substr(
+                $validated['slot_date'],
+                0,
+                7
+            );
+
+            if ($selectedMonth === null) {
+
+                $selectedMonth = $slotMonth;
+            }
+
+            if ($slotMonth !== $selectedMonth) {
+
+                Response::error(
+                    'All appointment slots must belong to the same month',
+                    400
+                );
+            }
+
+            $validatedSlots[] = $validated;
+        }
+
+        // Sort appointments chronologically.
+
+        usort(
+            $validatedSlots,
+            static function (array $a, array $b): int {
+
+                return [
+                    $a['slot_date'],
+                    $a['start_time'],
+                    $a['end_time']
+                ] <=> [
+                    $b['slot_date'],
+                    $b['start_time'],
+                    $b['end_time']
+                ];
+            }
+        );
+
+        $db = Database::connection();
+
+        $createdSlots = [];
+
+        $skippedSlots = [];
+
+        try {
+
+            $db->beginTransaction();
+
+            // Lock the provider profile for the entire operation.
+
+            if (!self::lockProvider(
+                $db,
+                $providerId,
+                $userId
+            )) {
+
+                $db->rollBack();
+
+                Response::error(
+                    'Provider profile not found',
+                    404
+                );
+            }
+
+            // Reject the entire request if any slot is in the past.
+
+            foreach ($validatedSlots as $slot) {
+
+                if (!self::isFutureSlot(
+                    $db,
+                    $slot['slot_date'],
+                    $slot['start_time']
+                )) {
+
+                    $db->rollBack();
+
+                    Response::error(
+                        'All appointments must be scheduled in the future',
+                        400
+                    );
+                }
+            }
+
+            // Prepare reusable database statements.
+
+            $overlapStatement = $db->prepare(
+                "SELECT id
+
+                 FROM time_slots
+
+                 WHERE provider_id = ?
+                 AND slot_date = ?
+                 AND start_time < ?
+                 AND end_time > ?
+
+                 LIMIT 1
+
+                 FOR UPDATE"
+            );
+
+            $insertStatement = $db->prepare(
+                "INSERT INTO time_slots (
+                    provider_id,
+                    slot_date,
+                    start_time,
+                    end_time,
+                    is_booked
+                )
+
+                VALUES (?, ?, ?, ?, 0)"
+            );
+
+            // Process every requested appointment.
+
+            foreach ($validatedSlots as $slot) {
+
+                $date = $slot['slot_date'];
+
+                $startTime = $slot['start_time'];
+
+                $endTime = $slot['end_time'];
+
+                // Check existing and newly inserted appointments.
+
+                $overlapStatement->execute([
+                    $providerId,
+                    $date,
+                    $endTime,
+                    $startTime
+                ]);
+
+                $overlappingId =
+                    $overlapStatement->fetchColumn();
+
+                $overlapStatement->closeCursor();
+
+                if ($overlappingId !== false) {
+
+                    $skippedSlots[] = [
+                        'slot_date' => $date,
+                        'start_time' => $startTime,
+                        'end_time' => $endTime,
+                        'reason' => 'Overlapping appointment'
+                    ];
+
+                    continue;
+                }
+
+                // Recheck the start time immediately before insertion.
+
+                if (!self::isFutureSlot(
+                    $db,
+                    $date,
+                    $startTime
+                )) {
+
+                    $db->rollBack();
+
+                    Response::error(
+                        'An appointment start time has already passed',
+                        400
+                    );
+                }
+
+                // Insert the appointment.
+
+                $insertStatement->execute([
+                    $providerId,
+                    $date,
+                    $startTime,
+                    $endTime
+                ]);
+
+                $createdSlots[] = [
+                    'slot_id' => (int) $db->lastInsertId(),
+                    'slot_date' => $date,
+                    'start_time' => $startTime,
+                    'end_time' => $endTime,
+                    'is_booked' => 0
+                ];
+            }
+
+            $db->commit();
+
+            $createdCount = count($createdSlots);
+
+            $skippedCount = count($skippedSlots);
+
+            $message = $createdCount > 0
+                ? 'Monthly availability published successfully'
+                : 'No new slots were created because of existing conflicts';
+
+            Response::success([
+                'message' => $message,
+                'provider_id' => $providerId,
+                'month' => $selectedMonth,
+                'requested_count' => count($validatedSlots),
+                'created_count' => $createdCount,
+                'skipped_count' => $skippedCount,
+                'created_slots' => $createdSlots,
+                'skipped_slots' => $skippedSlots
+            ], $createdCount > 0 ? 201 : 200);
+
+        } catch (Throwable $e) {
+
+            if ($db->inTransaction()) {
+
+                $db->rollBack();
+            }
+
+            error_log(
+                'Bulk availability creation failed: ' .
+                $e->getMessage()
+            );
+
+            Response::error(
+                'Unable to publish monthly availability',
+                500
+            );
+        }
+    }
+
+    // ==========================================
     // REMOVE AVAILABLE APPOINTMENT SLOT
     // ==========================================
 
@@ -383,7 +740,9 @@ final class AvailabilityController
 
             $stmt = $db->prepare(
                 "SELECT provider_id
+
                  FROM time_slots
+
                  WHERE id = ?"
             );
 
@@ -417,7 +776,7 @@ final class AvailabilityController
                         WHEN TIMESTAMP(
                             slot_date,
                             start_time
-                        ) > NOW()
+                        ) > UTC_TIMESTAMP()
                         THEN 1 ELSE 0
                     END AS is_future
 
@@ -474,9 +833,13 @@ final class AvailabilityController
 
             $stmt = $db->prepare(
                 "SELECT id
+
                  FROM bookings
+
                  WHERE slot_id = ?
+
                  LIMIT 1
+
                  FOR UPDATE"
             );
 

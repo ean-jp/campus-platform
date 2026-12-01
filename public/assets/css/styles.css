@@ -48,6 +48,7 @@
   --nav-h: 76px;
   --bottom-nav-h: 60px;
   --page-max: 1240px;
+  --muted: var(--mut);
 
   box-sizing: border-box;
 }
@@ -304,7 +305,17 @@ a.tile:hover { text-decoration: none; transform: translateY(-2px); box-shadow: v
 .alert.info .ic { color: var(--red); }
 
 /* ---------- 8. Header, bottom nav, footer ---------- */
-.site-header { position: sticky; top: 0; z-index: 30; background: var(--card); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
+.site-header {
+  position: sticky; top: 0; z-index: 30;
+  background: rgba(255, 255, 255, .78);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+:root[data-theme="dark"] .site-header { background: rgba(18, 18, 20, .78); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .site-header { background: rgba(18, 18, 20, .78); }
+}
 .site-header .bar { max-width: var(--page-max); margin: 0 auto; height: var(--nav-h); padding: 0 32px; display: flex; align-items: center; gap: var(--sp-5); }
 
 .logo { display: flex; align-items: center; gap: var(--sp-3); color: var(--ink); font-size: 19px; font-weight: 500; letter-spacing: -.01em; white-space: nowrap; }

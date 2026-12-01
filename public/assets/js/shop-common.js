@@ -11,9 +11,8 @@
   var ROOT = API.config.mockBase.replace(/assets\/mock$/, '');
   var Shop = { root: ROOT, user: null, cartCount: 0 };
 
-  // Where the "link your Ashesi email" flow lives (Person 1). Change when their page exists.
-  Shop.linkEmailUrl = ROOT + 'login.html#link';
-  Shop.resourcesUrl = ROOT + 'resources';   // Person 5's PHP module
+  // Base URL for Person 5's Campus Resources module (Ashesi accounts only).
+  Shop.resourcesUrl = ROOT + 'resources';
 
   // ---------------------------------------------------------------- tiny DOM helper
   function el(tag, props) {
@@ -99,7 +98,7 @@
     links.forEach(function (l) {
       nav.appendChild(el('a', { href: Shop.url(l[3]), 'aria-current': active === l[0] ? 'page' : false }, Shop.icon(l[2]), l[1]));
     });
-    if (Shop.isAshesi()) nav.appendChild(el('a', { href: Shop.resourcesUrl }, Shop.icon('clock'), 'Resources'));
+    if (Shop.isAshesi()) nav.appendChild(el('a', { href: Shop.resourcesUrl, 'aria-current': active === 'resources' ? 'page' : false }, Shop.icon('clock'), 'Resources'));
 
     var count = el('span', { class: 'count', hidden: true }, '0');
     cartBadges.push(count);
@@ -141,6 +140,14 @@
           el('div', { class: 'profile-name', text: Shop.user.full_name || 'Account' }),
           el('div', { class: 'profile-sub', text: (Shop.user.email || '') + (Shop.isAshesi() ? ' · Ashesi' : ' · Guest') })
         ),
+        Shop.user.role === 'admin' ? el('a', {
+          class: 'profile-item',
+          href: ROOT + 'admin/index.html'
+        }, Shop.icon('shield'), 'Admin Portal') : null,
+        Shop.user.role === 'provider' ? el('a', {
+          class: 'profile-item',
+          href: ROOT + 'resources/provider/dashboard'
+        }, Shop.icon('clock'), 'Provider Dashboard') : null,
         el('a', {
           class: 'profile-item',
           href: Shop.user.role === 'vendor' ? ROOT + 'vendor/index.html' : ROOT + 'vendor/apply.html'
@@ -276,6 +283,19 @@
   }
 
   // ---------------------------------------------------------------- page boot
+  /**
+   * Mount the shared header, bottom nav, toast container, CSRF meta, and cart badge
+   * onto server-rendered PHP pages (e.g. Campus Resources) without clearing <main>.
+   */
+  Shop.bootChrome = function (active) {
+    return loadUser().then(function () {
+      Shop.chrome(active);
+      if (!document.getElementById('toasts')) document.body.appendChild(el('div', { id: 'toasts', class: 'toast-region' }));
+      ensureCsrf();
+      if (Shop.user || API.config.mock) Shop.refreshCart(); else Shop.setCartCount(0);
+    });
+  };
+
   Shop.boot = function (active, main) {
     var app = document.getElementById('app');
     return loadUser().then(function () {

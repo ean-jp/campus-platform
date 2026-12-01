@@ -103,6 +103,7 @@ final class CheckoutController
             $notify   = $db->prepare('INSERT INTO notifications (user_id, type, message, link) VALUES (?, \'new_order\', ?, ?)');
 
             $orders = [];
+            $vendorEmails = [];
             $grandCents = 0;
             foreach ($byVendor as $vendorId => $vlines) {
                 $cents = 0;
@@ -133,22 +134,16 @@ final class CheckoutController
                     sprintf('New order #%d: %d item%s, GH₵ %s', $orderId, $qtyTotal, $qtyTotal === 1 ? '' : 's', number_format($cents / 100, 2)),
                     'orders.html']);
 
-                $vendorEmail = (string) ($vlines[0]['vendor_email'] ?? '');
-                $vendorName  = (string) ($vlines[0]['vendor_name'] ?? 'Vendor');
-                $shopName    = (string) ($vlines[0]['shop_name'] ?? 'Shop');
-                $buyerName   = (string) ($user['name'] ?? $user['full_name'] ?? 'Buyer');
-                if ($vendorEmail !== '') {
-                    \App\Services\VendorMailService::sendNewOrderToVendor(
-                        $vendorEmail,
-                        $vendorName,
-                        $orderId,
-                        $shopName,
-                        $buyerName,
-                        $outLines,
-                        Support::money($cents),
-                        $fulfilment
-                    );
-                }
+                // Collect vendor recipient metadata to dispatch email after DB commit.
+                $vendorEmails[] = [
+                    'email' => (string) ($vlines[0]['vendor_email'] ?? ''),
+                    'name'  => (string) ($vlines[0]['vendor_name'] ?? 'Vendor'),
+                    'shop'  => (string) ($vlines[0]['shop_name'] ?? 'Shop'),
+                    'id'    => $orderId,
+                    'items' => $outLines,
+                    'total' => Support::money($cents),
+                    'fulfilment' => $fulfilment,
+                ];
 
                 $orders[] = [
                     'id' => $orderId, 'status' => 'received',
@@ -168,6 +163,39 @@ final class CheckoutController
                 $db->rollBack();
             }
             throw $e;            // index.php logs it and shows a friendly 500
+        }
+
+        // Send confirmation emails to both vendors and the buyer after the transaction commits.
+        $buyerEmail = (string) ($user['email'] ?? '');
+        $buyerName  = (string) ($user['name'] ?? $user['full_name'] ?? 'Customer');
+        foreach ($vendorEmails as $ve) {
+            if ($ve['email'] !== '') {
+                \App\Services\VendorMailService::sendNewOrderToVendor(
+                    $ve['email'],
+                    $ve['name'],
+                    (int) $ve['id'],
+                    $ve['shop'],
+                    $buyerName,
+                    $ve['items'],
+                    $ve['total'],
+                    $ve['fulfilment']
+                );
+            }
+        }
+        if ($buyerEmail !== '') {
+            foreach ($orders as $ord) {
+                \App\Services\VendorMailService::sendOrderConfirmationToBuyer(
+                    $buyerEmail,
+                    $buyerName,
+                    (int) $ord['id'],
+                    (string) $ord['vendor']['shop_name'],
+                    $ord['items'],
+                    (string) $ord['total'],
+                    (string) $ord['fulfilment'],
+                    (string) $ord['pickup_code'],
+                    $ord['delivery_spot'] ?? null
+                );
+            }
         }
 
         Response::success(['orders' => $orders, 'order_count' => count($orders), 'total' => Support::money($grandCents)], 201);

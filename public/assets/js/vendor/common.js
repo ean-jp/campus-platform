@@ -103,6 +103,10 @@
     document.querySelectorAll('input[name="csrf_token"]').forEach(function (i) { i.value = token; });
   }
 
+  /**
+   * Populate the vendor header with user initials, interactive profile dropdown
+   * (portal switch, light/dark theme toggle, sign out), and unread counts.
+   */
   function fillHeader(me) {
     document.querySelectorAll('.v-avatar').forEach(function (a) {
       a.textContent = me.user.initials || '?';
@@ -116,10 +120,12 @@
       var parent = a.parentElement;
       if (!parent) return;
 
+      // Wrap the avatar in .profile-menu so the dropdown anchors cleanly below it.
       var wrap = el('div', { className: 'profile-menu' });
       parent.insertBefore(wrap, a);
       wrap.appendChild(a);
 
+      // Build the theme toggle button synced with UI.toggleTheme().
       var dark = UI.getTheme() === 'dark';
       var themeTxt = el('span', { text: dark ? 'Light mode' : 'Dark mode' });
       var themeIc = icon(dark ? 'sun' : 'moon', 'v-ic-sm');
@@ -133,6 +139,7 @@
         }
       }, [themeIc, themeTxt]);
 
+      // Build dropdown items: shop info, Marketplace/Resources links, theme, and sign out.
       var dropdown = el('div', { className: 'profile-dropdown', hidden: true }, [
         el('div', { className: 'profile-head' }, [
           el('div', { className: 'profile-name', text: me.user.name || 'Vendor' }),

@@ -74,15 +74,23 @@
     UI.error((err && err.message) || 'Something went wrong. Please try again.');
   }
 
+  /**
+   * Resolve the post-login destination: honour safe same-site ?next= URLs first,
+   * otherwise route admin, vendor, and provider accounts to their dedicated portals.
+   */
+  function roleNextUrl(user) {
+    var n = new URLSearchParams(location.search).get('next');
+    if (n && /^\/(?![\/\\])/.test(n)) return n;
+    if (user && user.role === 'admin') return ROOT + 'admin/index.html';
+    if (user && user.role === 'vendor') return ROOT + 'vendor/index.html';
+    if (user && user.role === 'provider') return ROOT + 'resources/provider/dashboard';
+    return nextUrl();
+  }
+
   // Already logged in? Skip the login/sign-up forms.
   function redirectIfLoggedIn() {
     API.get('/auth/me', null, OPTS).then(function (res) {
-      var user = res && res.data && res.data.user;
-      if (user && user.role === 'vendor' && !new URLSearchParams(location.search).get('next')) {
-        location.replace(ROOT + 'vendor/index.html');
-        return;
-      }
-      location.replace(nextUrl());
+      location.replace(roleNextUrl(res && res.data && res.data.user));
     }, function () { /* not logged in: stay */ });
   }
 
@@ -105,12 +113,7 @@
       UI.run(btn, function () {
         return call(function () { return API.post('/auth/login', { email: email, password: password }, OPTS); });
       }, 'Logging in…').then(function (res) {
-        var user = res && res.data && res.data.user;
-        if (user && user.role === 'vendor' && !new URLSearchParams(location.search).get('next')) {
-          location.href = ROOT + 'vendor/index.html';
-          return;
-        }
-        location.href = nextUrl();
+        location.href = roleNextUrl(res && res.data && res.data.user);
       }, function (err) {
         if (err && err.code === 'EMAIL_NOT_VERIFIED') {
           store.set('pendingEmail', email);

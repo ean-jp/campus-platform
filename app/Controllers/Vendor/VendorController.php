@@ -57,6 +57,7 @@ final class VendorController extends VendorBase
         ]);
     }
 
+    /** Handle vendor application form submission and notify admins via bell + email. */
     public function apply(): void
     {
         $user = $this->user();
@@ -65,6 +66,7 @@ final class VendorController extends VendorBase
             $this->fail(409, 'ALREADY_APPLIED', 'You already have a vendor request. Check its status on your dashboard.');
         }
 
+        // Normalize incoming shop fields before validating length and Ghana phone format.
         $in = $this->input();
         $err = [];
         $shop = self::str($in['business_name'] ?? '');
@@ -83,6 +85,7 @@ final class VendorController extends VendorBase
             $this->invalid($err);
         }
 
+        // Insert the pending vendor row into the approval queue.
         $stmt = $this->db->prepare(
             "INSERT INTO vendors (user_id, shop_name, vendor_type, location, description, phone, status)
              VALUES (?, ?, ?, ?, ?, ?, 'pending')"
@@ -111,12 +114,14 @@ final class VendorController extends VendorBase
 
     /**
      * 1-click Approval endpoint triggered from the admin email.
+     * Validates the HMAC token, approves the vendor, and emails them confirmation.
      */
     public function approveViaLink(): void
     {
         $id = (int) ($_GET['id'] ?? 0);
         $token = (string) ($_GET['token'] ?? '');
 
+        // Reject missing or forged HMAC tokens before touching the database.
         if ($id < 1 || $token === '' || !\App\Services\VendorMailService::verifyApprovalToken($id, $token)) {
             http_response_code(403);
             echo "<!DOCTYPE html><html><body style='font-family:sans-serif;text-align:center;padding:50px;'>
@@ -125,6 +130,7 @@ final class VendorController extends VendorBase
             exit;
         }
 
+        // Look up the vendor record along with the applicant's email and name.
         $stmt = $this->db->prepare(
             "SELECT v.*, u.email, u.full_name FROM vendors v JOIN users u ON u.id = v.user_id WHERE v.id = ?"
         );
@@ -138,6 +144,7 @@ final class VendorController extends VendorBase
             exit;
         }
 
+        // Approve the vendor once and send both in-app notification and email.
         if ($vendor['status'] !== 'approved') {
             $this->db->prepare("UPDATE vendors SET status = 'approved', reviewed_at = NOW() WHERE id = ?")
                      ->execute([$id]);
@@ -152,6 +159,8 @@ final class VendorController extends VendorBase
                 (string) $vendor['shop_name']
             );
         }
+
+        // Render a clean confirmation page for the admin who clicked the email link.
 
         $shop = htmlspecialchars($vendor['shop_name'], ENT_QUOTES, 'UTF-8');
         $email = htmlspecialchars($vendor['email'], ENT_QUOTES, 'UTF-8');

@@ -2,7 +2,7 @@
 
 document.addEventListener("DOMContentLoaded", function () {
 
-    const BASE = location.pathname.replace(/\/resources(\/.*)?$/, "");
+    const BASE = window.location.pathname.startsWith("/campus-platform-fused/public") ? "/campus-platform-fused/public" : "";
 
     // Retrieve a CSRF token for the current session.
     async function getCsrfToken() {

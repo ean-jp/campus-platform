@@ -7,11 +7,12 @@ use App\Controllers\Resources\ResourceController;
 use App\Controllers\Resources\BookingController;
 use App\Controllers\Resources\ProviderController;
 use App\Controllers\Resources\AvailabilityController;
+use App\Controllers\Resources\ReschedulingController;
 
 return function (Router $router): void {
 
     // ==========================================
-    // RESOURCE SERVICES
+    // CAMPUS RESOURCES
     // ==========================================
 
     $router->get(
@@ -20,13 +21,17 @@ return function (Router $router): void {
     );
 
     $router->get(
-        '/resources/index.html',
-        [ResourceController::class, 'servicesPage']
-    );
-
-    $router->get(
         '/api/v1/resources/services',
         [ResourceController::class, 'services']
+    );
+
+    // ==========================================
+    // DEDICATED BOOKING PAGE
+    // ==========================================
+
+    $router->get(
+        '/resources/services/{id}/book',
+        [ResourceController::class, 'bookingPage']
     );
 
     // ==========================================
@@ -41,6 +46,15 @@ return function (Router $router): void {
     $router->get(
         '/api/v1/resources/services/{id}/providers',
         [ResourceController::class, 'providers']
+    );
+
+    // ==========================================
+    // MONTHLY CALENDAR AVAILABILITY
+    // ==========================================
+
+    $router->get(
+        '/api/v1/resources/services/{id}/availability',
+        [ResourceController::class, 'monthlyAvailability']
     );
 
     // ==========================================
@@ -69,6 +83,20 @@ return function (Router $router): void {
     $router->post(
         '/api/v1/resources/bookings/{id}/cancel',
         [BookingController::class, 'cancel']
+    );
+
+    // ==========================================
+    // APPOINTMENT RESCHEDULING
+    // ==========================================
+
+    $router->get(
+        '/resources/bookings/{id}/reschedule',
+        [ReschedulingController::class, 'reschedulePage']
+    );
+
+    $router->post(
+        '/api/v1/resources/bookings/{id}/reschedule',
+        [ReschedulingController::class, 'reschedule']
     );
 
     // ==========================================
@@ -119,13 +147,26 @@ return function (Router $router): void {
     );
 
     // ==========================================
-    // PROVIDER AVAILABILITY MANAGEMENT
+    // INDIVIDUAL AVAILABILITY MANAGEMENT
     // ==========================================
 
     $router->post(
         '/api/v1/resources/provider/slots',
         [AvailabilityController::class, 'create']
     );
+
+    // ==========================================
+    // BULK MONTHLY AVAILABILITY
+    // ==========================================
+
+    $router->post(
+        '/api/v1/resources/provider/slots/bulk',
+        [AvailabilityController::class, 'createBulk']
+    );
+
+    // ==========================================
+    // REMOVE AVAILABLE APPOINTMENT SLOT
+    // ==========================================
 
     $router->post(
         '/api/v1/resources/provider/slots/{id}/remove',

@@ -23,4 +23,7 @@ return function (Router $router): void {
     $router->post('/api/v1/auth/forgot', [AuthController::class, 'forgotPassword']);
     $router->post('/api/v1/auth/reset',  [AuthController::class, 'resetPassword']);
     $router->get('/api/v1/auth/me',      [AuthController::class, 'me']);
+
+    // Alias: shop-common.js calls GET /me (without /auth/ prefix)
+    $router->get('/api/v1/me',           [AuthController::class, 'me']);
 };

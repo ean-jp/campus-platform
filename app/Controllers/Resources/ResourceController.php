@@ -7,6 +7,7 @@ namespace App\Controllers\Resources;
 use App\Core\Database;
 use App\Core\Response;
 use App\Models\User;
+use DateTimeImmutable;
 
 require_once BASE_PATH . '/app/Core/Session.php';
 require_once BASE_PATH . '/app/Middleware/AuthMiddleware.php';
@@ -49,7 +50,7 @@ final class ResourceController
         if (!$user || empty($user['id'])) {
 
             header(
-                'Location: /login.html?next=' .
+                'Location: /campus-platform-fused/public/login.html?next=' .
                 rawurlencode($next)
             );
 
@@ -63,7 +64,7 @@ final class ResourceController
             \Session::destroy();
 
             header(
-                'Location: /login.html?next=' .
+                'Location: /campus-platform-fused/public/login.html?next=' .
                 rawurlencode($next)
             );
 
@@ -94,7 +95,7 @@ final class ResourceController
                    Ashesi accounts only.</p>
                 <p>Please link or use a verified Ashesi email
                    to access this feature.</p>
-                <a href="/login.html">Return to Login</a>
+                <a href="/campus-platform-fused/public/login.html">Return to Login</a>
             </body>
             </html>';
 
@@ -139,6 +140,44 @@ final class ResourceController
 
         require BASE_PATH . '/app/Views/Resources/services.php';
     }
+
+    public static function bookingPage(array $params): void
+{
+    // Validate the selected service ID.
+
+    $serviceId = filter_var(
+        $params['id'] ?? null,
+        FILTER_VALIDATE_INT,
+        ['options' => ['min_range' => 1]]
+    );
+
+    if (!$serviceId) {
+        http_response_code(400);
+        echo 'Invalid service ID';
+        return;
+    }
+
+    // Restrict access to verified Ashesi accounts.
+
+    self::requireEligiblePageUser(
+        '/resources/services/' . $serviceId . '/book'
+    );
+
+    // Retrieve the selected service.
+
+    $service = self::getService($serviceId);
+
+    if ($service === null) {
+        http_response_code(404);
+        echo 'Service not found';
+        return;
+    }
+
+    // Display the dedicated booking page.
+
+    require BASE_PATH .
+        '/app/Views/Resources/booking.php';
+}
 
     // ==========================================
     // PROVIDERS
@@ -359,5 +398,207 @@ final class ResourceController
 
         require BASE_PATH .
             '/app/Views/Resources/slots.php';
+    }
+
+    // ==========================================
+    // MONTHLY SERVICE AVAILABILITY
+    // ==========================================
+
+    public static function monthlyAvailability(
+        array $params
+    ): void {
+
+        self::requireEligibleUser();
+
+        header('Cache-Control: no-store');
+
+        // Validate the selected service.
+
+        $serviceId = filter_var(
+            $params['id'] ?? null,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]]
+        );
+
+        if (!$serviceId) {
+            Response::error('Invalid service ID', 400);
+        }
+
+        $service = self::getService($serviceId);
+
+        if ($service === null) {
+            Response::error('Service not found', 404);
+        }
+
+        // Validate the requested calendar month.
+
+        $month = $_GET['month'] ?? date('Y-m');
+
+        if (
+            !is_string($month) ||
+            !preg_match(
+                '/^\d{4}-(0[1-9]|1[0-2])$/D',
+                $month
+            )
+        ) {
+            Response::error(
+                'Invalid month. Use YYYY-MM format.',
+                400
+            );
+        }
+
+        $monthStart = DateTimeImmutable::createFromFormat(
+            '!Y-m',
+            $month
+        );
+
+        if (
+            $monthStart === false ||
+            $monthStart->format('Y-m') !== $month ||
+            (int) $monthStart->format('Y') < 1000 ||
+            (int) $monthStart->format('Y') >= 9999
+        ) {
+            Response::error(
+                'Invalid calendar month',
+                400
+            );
+        }
+
+        // Calculate the beginning and end of the month.
+
+        $startDate = $monthStart->format('Y-m-d');
+
+        $endDate = $monthStart
+            ->modify('+1 month')
+            ->format('Y-m-d');
+
+        // Staff selection is optional.
+        // Null means any active provider for the service.
+
+        $providerId = null;
+
+        if (isset($_GET['provider_id'])) {
+
+            $providerId = filter_var(
+                $_GET['provider_id'],
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 1]]
+            );
+
+            if (!$providerId) {
+                Response::error(
+                    'Invalid provider ID',
+                    400
+                );
+            }
+
+            $provider = self::getProvider($providerId);
+
+            if (
+                $provider === null ||
+                (int) $provider['service_id'] !== $serviceId
+            ) {
+                Response::error(
+                    'Provider not found for this service',
+                    404
+                );
+            }
+        }
+
+        $db = Database::connection();
+
+        // Retrieve available appointment slots.
+
+        $sql = "
+            SELECT
+                ts.id,
+                ts.provider_id,
+                p.name AS provider_name,
+                ts.slot_date,
+                ts.start_time,
+                ts.end_time
+
+            FROM time_slots ts
+
+            INNER JOIN providers p
+                ON ts.provider_id = p.id
+
+            INNER JOIN resource_services rs
+                ON p.service_id = rs.id
+
+            WHERE p.service_id = ?
+            AND p.is_active = 1
+            AND rs.is_active = 1
+            AND ts.is_booked = 0
+            AND ts.slot_date >= ?
+            AND ts.slot_date < ?
+            AND TIMESTAMP(
+                ts.slot_date,
+                ts.start_time
+            ) > NOW()
+        ";
+
+        $values = [
+            $serviceId,
+            $startDate,
+            $endDate
+        ];
+
+        // Apply provider filter when a staff member
+        // has been selected.
+
+        if ($providerId !== null) {
+
+            $sql .= " AND p.id = ?";
+
+            $values[] = $providerId;
+        }
+
+        $sql .= "
+            ORDER BY
+                ts.slot_date,
+                ts.start_time,
+                p.name,
+                ts.id
+        ";
+
+        $stmt = $db->prepare($sql);
+
+        $stmt->execute($values);
+
+        $slots = $stmt->fetchAll();
+
+        // Group available appointment slots by date.
+
+        $availability = [];
+
+        foreach ($slots as $slot) {
+
+            $date = $slot['slot_date'];
+
+            $availability[$date][] = [
+                'slot_id' => (int) $slot['id'],
+                'provider_id' => (int) $slot['provider_id'],
+                'provider_name' => $slot['provider_name'],
+                'start_time' => $slot['start_time'],
+                'end_time' => $slot['end_time']
+            ];
+        }
+
+        // Return monthly calendar information.
+
+        Response::success([
+            'service_id' => (int) $serviceId,
+            'service_name' => $service['name'],
+            'month' => $month,
+            'year' => (int) $monthStart->format('Y'),
+            'month_number' => (int) $monthStart->format('n'),
+            'days_in_month' => (int) $monthStart->format('t'),
+            'first_day_of_week' => (int) $monthStart->format('w'),
+            'provider_id' => $providerId,
+            'available_dates' => array_keys($availability),
+            'availability' => (object) $availability,
+            'total_slots' => count($slots)
+        ]);
     }
 }

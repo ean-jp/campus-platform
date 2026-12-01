@@ -18,5 +18,9 @@ return function (Router $router): void {
     $router->post('/api/v1/auth/resend', [AuthController::class, 'resendCode']);
     $router->post('/api/v1/auth/login',  [AuthController::class, 'login']);
     $router->post('/api/v1/auth/logout', [AuthController::class, 'logout']);
+
+    // Stage 3: forgot password (the first call is also "send a new code")
+    $router->post('/api/v1/auth/forgot', [AuthController::class, 'forgotPassword']);
+    $router->post('/api/v1/auth/reset',  [AuthController::class, 'resetPassword']);
     $router->get('/api/v1/auth/me',      [AuthController::class, 'me']);
 };

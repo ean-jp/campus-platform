@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Reset password · Campus Platform</title>
+    <link rel="icon" href="assets/images/ashesi-logo.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/auth.css">
+</head>
+<body data-page="forgot">
+
+  <header class="site-header">
+    <div class="bar">
+      <a class="logo" href="index.html"><img src="assets/images/ashesi-logo.png" alt="">Campus Platform</a>
+      <div class="nav-spacer"></div>
+      <a class="btn ghost sm auto" href="login-email.html">Log in</a>
+    </div>
+  </header>
+
+  <main class="auth-wrap">
+    <section class="card-box auth-card" aria-labelledby="title">
+      <p style="margin:0 0 var(--sp-3)"><a class="small muted" href="login-email.html">&larr; Back to log in</a></p>
+      <h1 id="title">Reset your password</h1>
+
+      <!-- step 1: which account? -->
+      <div id="step-email">
+        <p class="muted">Enter the email you signed up with and we will send you a 6-digit code.</p>
+
+        <form id="forgot-form" novalidate>
+          <input type="hidden" name="csrf_token" value="">
+
+          <div class="field">
+            <label for="email">Email</label>
+            <input class="input" id="email" name="email" type="email" autocomplete="email" inputmode="email" required>
+            <span class="error" aria-live="polite"></span>
+          </div>
+
+          <button class="btn primary" type="submit">Send code</button>
+        </form>
+      </div>
+
+      <!-- step 2: code + new password -->
+      <div id="step-reset" hidden>
+        <p class="muted">If an account exists for <strong id="sent-to"></strong>, we sent it a 6-digit code. It expires in 10 minutes.</p>
+
+        <form id="reset-form" novalidate>
+          <input type="hidden" name="csrf_token" value="">
+
+          <div class="field">
+            <label for="code">Reset code</label>
+            <input class="input code-input" id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" placeholder="••••••" required>
+            <span class="error" aria-live="polite"></span>
+          </div>
+
+          <div class="field">
+            <label for="password">New password</label>
+            <input class="input" id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+            <span class="error" aria-live="polite"></span>
+          </div>
+
+          <div class="field">
+            <label for="password2">Confirm new password</label>
+            <input class="input" id="password2" name="password2" type="password" autocomplete="new-password" required>
+            <span class="error" aria-live="polite"></span>
+          </div>
+
+          <button class="btn primary" type="submit">Change password</button>
+        </form>
+
+        <div class="or">or</div>
+        <button class="btn ghost" type="button" id="resend">Send a new code</button>
+        <p class="auth-foot small muted">Wrong email? <a href="#" id="change-email">Use a different email</a></p>
+      </div>
+    </section>
+  </main>
+
+  <script src="assets/js/ui.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/auth.js"></script>
+</body>
+</html>

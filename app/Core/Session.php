@@ -99,6 +99,18 @@ class Session
     public static function user(): ?array
     {
         self::start();
+
+        // No session user, but a "remember me" cookie: try to log back in from it.
+        if (!isset($_SESSION[self::USER_KEY]) && isset($_COOKIE['remember_me'])) {
+            $class = '\\App\\Services\\RememberMeService';
+            if (class_exists($class)) {
+                $restored = $class::restore();
+                if ($restored !== null) {
+                    self::login($restored); // new session ID
+                }
+            }
+        }
+
         return $_SESSION[self::USER_KEY] ?? null;
     }
 

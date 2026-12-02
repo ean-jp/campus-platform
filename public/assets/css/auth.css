@@ -20,6 +20,19 @@ body[data-page] .auth-wrap {
   position: relative;
   z-index: 1;
 }
+body[data-page] .site-header {
+  background: rgba(20, 17, 15, .58);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom-color: rgba(255, 255, 255, .14);
+}
+body[data-page] .site-header .logo { color: #fff; }
+body[data-page] .site-header .btn.ghost {
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  border-color: rgba(255, 255, 255, .28);
+}
+body[data-page] .site-header .btn.ghost:hover { background: rgba(255, 255, 255, .22); }
 
 /* centred card; no bottom-nav padding because these pages have no bottom menu */
 .auth-wrap {

@@ -134,7 +134,7 @@ final class ResourceController
 
     public static function servicesPage(array $params): void
     {
-        self::requireEligiblePageUser('/resources');
+        self::requireEligiblePageUser('/campus-platform-fused/public/resources');
 
         $services = self::getServices();
 
@@ -160,7 +160,7 @@ final class ResourceController
     // Restrict access to verified Ashesi accounts.
 
     self::requireEligiblePageUser(
-        '/resources/services/' . $serviceId . '/book'
+        '/campus-platform-fused/public/resources/services/' . $serviceId . '/book'
     );
 
     // Retrieve the selected service.
@@ -258,7 +258,7 @@ final class ResourceController
         }
 
         self::requireEligiblePageUser(
-            '/resources/services/' .
+            '/campus-platform-fused/public/resources/services/' .
             $serviceId .
             '/providers'
         );
@@ -373,7 +373,7 @@ final class ResourceController
         }
 
         self::requireEligiblePageUser(
-            '/resources/providers/' .
+            '/campus-platform-fused/public/resources/providers/' .
             $providerId .
             '/slots'
         );

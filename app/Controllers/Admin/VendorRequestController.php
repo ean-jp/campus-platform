@@ -102,6 +102,13 @@ final class VendorRequestController extends AdminBase
         }
 
         $row = $this->one(self::SELECT . ' WHERE v.id = ?', [$id]);
+        if ($to === 'approved' && $row && !empty($row['owner_email'])) {
+            \App\Services\VendorMailService::sendVendorApproved(
+                (string) $row['owner_email'],
+                (string) ($row['owner_name'] ?: 'Vendor'),
+                (string) $row['shop_name']
+            );
+        }
         $this->ok($this->shape($row));
     }
 

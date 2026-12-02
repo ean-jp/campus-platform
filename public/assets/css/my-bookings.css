@@ -5,52 +5,14 @@
 
 .my-bookings-page {
     margin: 0;
-    padding: 40px 20px;
     min-height: 100vh;
-
-    background:
-        radial-gradient(
-            ellipse at 0% 0%,
-            rgba(173, 53, 55, 0.18),
-            transparent 45%
-        ),
-        radial-gradient(
-            ellipse at 100% 50%,
-            rgba(173, 53, 55, 0.10),
-            transparent 45%
-        ),
-        radial-gradient(
-            ellipse at 0% 100%,
-            rgba(173, 53, 55, 0.12),
-            transparent 40%
-        ),
-        var(--bg);
-
-    background-attachment: fixed;
-
     color: var(--ink);
-    font-family: "Poppins", sans-serif;
+    font-family: var(--font);
 }
 
 .my-bookings-container {
-    max-width: 1250px;
-    margin: 0 auto;
-    padding: 40px;
-
-    background: var(--card);
-
-    background: color-mix(
-        in srgb,
-        var(--card) 94%,
-        transparent
-    );
-
-    border: 1px solid var(--line);
-    border-radius: 28px;
-
-    box-shadow:
-        0 25px 70px rgba(0, 0, 0, 0.09),
-        0 4px 15px rgba(0, 0, 0, 0.04);
+    width: 100%;
+    padding: 16px 8px;
 }
 
 .my-bookings-container,

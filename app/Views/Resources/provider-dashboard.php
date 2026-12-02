@@ -86,21 +86,22 @@ $appointmentSections = [
     >
 
     <link rel="stylesheet"
-          href="/assets/css/styles.css">
+          href="/campus-platform-fused/public/assets/css/styles.css">
 
     <link rel="stylesheet"
-          href="/assets/css/provider-dashboard.css">
+          href="/campus-platform-fused/public/assets/css/provider-dashboard.css">
 
     <script
-        src="/assets/js/provider-dashboard.js"
+        src="/campus-platform-fused/public/assets/js/provider-dashboard.js"
         defer>
     </script>
 
+    <link rel="icon" href="/campus-platform-fused/public/assets/images/ashesi-logo.png">
 </head>
 
 <body class="provider-page">
 
-<main class="provider-container"
+<main class="container page provider-container"
       id="providerDashboard">
 
     <!-- Dashboard header -->
@@ -108,7 +109,7 @@ $appointmentSections = [
     <header class="provider-header">
 
         <img
-            src="/assets/images/ashesi-logo.png"
+            src="/campus-platform-fused/public/assets/images/ashesi-logo.png"
             alt="Ashesi University"
             class="provider-logo"
         >
@@ -139,7 +140,7 @@ $appointmentSections = [
 
         </div>
 
-        <a href="/resources"
+        <a href="/campus-platform-fused/public/resources"
            class="provider-outline-button">
             Campus Resources
         </a>
@@ -976,6 +977,10 @@ $appointmentSections = [
 
 </main>
 
+    <script src="/campus-platform-fused/public/assets/js/ui.js"></script>
+    <script src="/campus-platform-fused/public/assets/js/api.js"></script>
+    <script src="/campus-platform-fused/public/assets/js/shop-common.js"></script>
+    <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 
 </html>

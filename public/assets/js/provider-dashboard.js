@@ -2,13 +2,15 @@
 
 document.addEventListener("DOMContentLoaded", function () {
 
+    const BASE = window.location.pathname.startsWith("/campus-platform-fused/public") ? "/campus-platform-fused/public" : "";
+
     const dashboard = document.getElementById("providerDashboard");
 
     if (!dashboard) {
         return;
     }
 
-    const API_BASE = "/api/v1/resources/provider";
+    const API_BASE = `${BASE}/api/v1/resources/provider`;
 
     const elements = {
         feedback: document.getElementById("providerFeedback"),
@@ -169,14 +171,14 @@ document.addEventListener("DOMContentLoaded", function () {
             window.location.search;
 
         window.location.href =
-            "/login.html?next=" +
+            `${BASE}/login.html?next=` +
             encodeURIComponent(next);
     }
 
     async function getCsrfToken() {
 
         const response = await fetch(
-            "/api/v1/auth/csrf",
+            `${BASE}/api/v1/auth/csrf`,
             {
                 method: "GET",
                 credentials: "same-origin",

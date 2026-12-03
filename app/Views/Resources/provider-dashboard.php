@@ -104,11 +104,12 @@ $appointmentSections = [
         defer>
     </script>
 
+    <link rel="icon" href="/assets/images/ashesi-logo.png">
 </head>
 
 <body class="provider-page">
 
-<main class="provider-container"
+<main class="container page provider-container"
       id="providerDashboard">
 
     <!-- Dashboard header -->
@@ -984,6 +985,10 @@ $appointmentSections = [
 
 </main>
 
+    <script src="/assets/js/ui.js"></script>
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/shop-common.js"></script>
+    <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 
 </html>

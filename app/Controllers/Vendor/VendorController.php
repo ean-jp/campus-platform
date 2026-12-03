@@ -57,6 +57,7 @@ final class VendorController extends VendorBase
         ]);
     }
 
+    /** Handle vendor application form submission and notify admins via bell + email. */
     public function apply(): void
     {
         $user = $this->user();
@@ -65,6 +66,7 @@ final class VendorController extends VendorBase
             $this->fail(409, 'ALREADY_APPLIED', 'You already have a vendor request. Check its status on your dashboard.');
         }
 
+        // Normalize incoming shop fields before validating length and Ghana phone format.
         $in = $this->input();
         $err = [];
         $shop = self::str($in['business_name'] ?? '');
@@ -83,6 +85,7 @@ final class VendorController extends VendorBase
             $this->invalid($err);
         }
 
+        // Insert the pending vendor row into the approval queue.
         $stmt = $this->db->prepare(
             "INSERT INTO vendors (user_id, shop_name, vendor_type, location, description, phone, status)
              VALUES (?, ?, ?, ?, ?, ?, 'pending')"
@@ -96,7 +99,99 @@ final class VendorController extends VendorBase
             $this->notify((int) $a['id'], 'vendor_request', "New vendor request: $shop", 'admin/vendors.html');
         }
 
+        // Email the application with 1-click approve button to the app's email
+        \App\Services\VendorMailService::sendApplicationReceivedAdmin([
+            'id' => $vendorId,
+            'shop_name' => $shop,
+            'vendor_type' => $type,
+            'phone' => $phone,
+            'location' => $location,
+            'description' => $desc,
+        ], $user);
+
         $this->ok(['id' => $vendorId, 'status' => 'pending'], 201);
+    }
+
+    /**
+     * 1-click Approval endpoint triggered from the admin email.
+     * Validates the HMAC token, approves the vendor, and emails them confirmation.
+     */
+    public function approveViaLink(): void
+    {
+        $id = (int) ($_GET['id'] ?? 0);
+        $token = (string) ($_GET['token'] ?? '');
+
+        // Reject missing or forged HMAC tokens before touching the database.
+        if ($id < 1 || $token === '' || !\App\Services\VendorMailService::verifyApprovalToken($id, $token)) {
+            http_response_code(403);
+            echo "<!DOCTYPE html><html><body style='font-family:sans-serif;text-align:center;padding:50px;'>
+                  <h2 style='color:#ad3537;'>Invalid or expired approval link.</h2>
+                  <p>Please log in to review vendor requests.</p></body></html>";
+            exit;
+        }
+
+        // Look up the vendor record along with the applicant's email and name.
+        $stmt = $this->db->prepare(
+            "SELECT v.*, u.email, u.full_name FROM vendors v JOIN users u ON u.id = v.user_id WHERE v.id = ?"
+        );
+        $stmt->execute([$id]);
+        $vendor = $stmt->fetch();
+
+        if (!$vendor) {
+            http_response_code(404);
+            echo "<!DOCTYPE html><html><body style='font-family:sans-serif;text-align:center;padding:50px;'>
+                  <h2>Vendor request not found.</h2></body></html>";
+            exit;
+        }
+
+        // Approve the vendor once and send both in-app notification and email.
+        if ($vendor['status'] !== 'approved') {
+            $this->db->prepare("UPDATE vendors SET status = 'approved', reviewed_at = NOW() WHERE id = ?")
+                     ->execute([$id]);
+
+            $this->notify((int) $vendor['user_id'], 'vendor_approved',
+                "Congratulations! Your shop '{$vendor['shop_name']}' has been approved.", 'vendor/index.html');
+
+            // Send confirmation email to the vendor
+            \App\Services\VendorMailService::sendVendorApproved(
+                (string) $vendor['email'],
+                (string) ($vendor['full_name'] ?: 'Vendor'),
+                (string) $vendor['shop_name']
+            );
+        }
+
+        // Render a clean confirmation page for the admin who clicked the email link.
+
+        $shop = htmlspecialchars($vendor['shop_name'], ENT_QUOTES, 'UTF-8');
+        $email = htmlspecialchars($vendor['email'], ENT_QUOTES, 'UTF-8');
+        $site = \App\Services\VendorMailService::siteUrl('vendor/index.html');
+
+        header('Content-Type: text/html; charset=UTF-8');
+        echo "<!DOCTYPE html>
+        <html lang='en'>
+        <head>
+          <meta charset='utf-8'>
+          <title>Vendor Approved · Campus Platform</title>
+          <link rel='stylesheet' href='https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap'>
+          <style>
+            body { font-family: 'Manrope', sans-serif; background: #f7f6f3; margin: 0; padding: 40px 20px; display: grid; place-items: center; min-height: 80vh; color: #111; }
+            .card { background: #fff; border: 1px solid #e7e4de; border-radius: 20px; max-width: 500px; padding: 36px 32px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.06); }
+            .badge { display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 50%; background: #ebf8f0; color: #16a34a; font-size: 32px; margin-bottom: 20px; }
+            h1 { font-size: 24px; margin: 0 0 10px; font-weight: 800; }
+            p { font-size: 15px; color: #666; line-height: 1.5; margin: 0 0 24px; }
+            .btn { display: inline-block; background: #AD3537; color: #fff; text-decoration: none; font-weight: 700; font-size: 14.5px; padding: 12px 24px; border-radius: 10px; }
+          </style>
+        </head>
+        <body>
+          <div class='card'>
+            <div class='badge'>✓</div>
+            <h1>Vendor Approved!</h1>
+            <p><strong>{$shop}</strong> has been successfully approved. An automated notification email has been dispatched to <strong>{$email}</strong> informing them that they are now eligible to start selling.</p>
+            <a class='btn' href='{$site}'>Open Vendor Dashboard</a>
+          </div>
+        </body>
+        </html>";
+        exit;
     }
 
     public function stats(): void

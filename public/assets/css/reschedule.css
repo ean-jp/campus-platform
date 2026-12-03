@@ -3,30 +3,21 @@
 ========================================== */
 
 .reschedule-page {
-    font-family: 'Poppins', sans-serif;
-    background:
-        radial-gradient(
-            ellipse at top left,
-            rgba(173, 53, 55, 0.13),
-            transparent 45%
-        ),
-        var(--bg, #18191d);
-    color: var(--ink, #f5f5f5);
+    font-family: var(--font);
+    color: var(--ink);
     min-height: 100vh;
 }
 
 .reschedule-container {
-    --rs-red: #ad3537;
-    --rs-red-hover: #922b2d;
-    --rs-green: #65cf91;
-    --rs-border: var(--line, #39393f);
-    --rs-card: var(--card, #222328);
-    --rs-muted: var(--muted, #a1a1aa);
+    --rs-red: var(--red, #ad3537);
+    --rs-red-hover: var(--red-hover, #922b2d);
+    --rs-green: var(--ok, #65cf91);
+    --rs-border: var(--line);
+    --rs-card: var(--card);
+    --rs-muted: var(--mut);
 
-    max-width: 1250px;
-    width: calc(100% - 48px);
-    margin: 40px auto;
-    padding: 36px;
+    width: 100%;
+    padding: 16px 8px;
     box-sizing: border-box;
 }
 

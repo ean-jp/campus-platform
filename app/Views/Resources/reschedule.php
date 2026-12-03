@@ -57,12 +57,13 @@ $currentEndTime = date(
     <link rel="stylesheet"
           href="/assets/css/reschedule.css">
 
+    <link rel="icon" href="/assets/images/ashesi-logo.png">
 </head>
 
 <body class="resources-page reschedule-page">
 
 <main
-    class="reschedule-container"
+    class="container page reschedule-container"
     id="rescheduleApp"
     data-booking-id="<?= $bookingId ?>"
     data-service-id="<?= $serviceId ?>"
@@ -553,6 +554,10 @@ $currentEndTime = date(
     defer
 ></script>
 
+    <script src="/assets/js/ui.js"></script>
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/shop-common.js"></script>
+    <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 
 </html>

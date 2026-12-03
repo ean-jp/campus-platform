@@ -44,12 +44,13 @@ $serviceDescription = htmlspecialchars(
     <link rel="stylesheet"
           href="/assets/css/resources.css">
 
+    <link rel="icon" href="/assets/images/ashesi-logo.png">
 </head>
 
 <body class="resources-page">
 
     <main
-        class="booking-container"
+        class="container page booking-container"
         id="bookingApp"
         data-service-id="<?= $serviceId ?>"
         data-service-name="<?= $serviceName ?>"
@@ -422,6 +423,10 @@ $serviceDescription = htmlspecialchars(
         defer
     ></script>
 
+    <script src="/assets/js/ui.js"></script>
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/shop-common.js"></script>
+    <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 
 </html>

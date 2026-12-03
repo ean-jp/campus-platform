@@ -43,8 +43,9 @@ final class CurrentUser
         if ($id === 0) {
             return null;
         }
+        // Load the authenticated user's profile fields (including email for order confirmations).
         $stmt = Database::connection()->prepare(
-            'SELECT id, full_name, phone, account_type, role, status FROM users WHERE id = ?'
+            'SELECT id, full_name, email, phone, account_type, role, status FROM users WHERE id = ?'
         );
         $stmt->execute([$id]);
         $row = $stmt->fetch();

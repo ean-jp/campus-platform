@@ -209,7 +209,7 @@ document.addEventListener('DOMContentLoaded', function () {
         );
 
         window.location.href =
-            `/login.html?next=${next}`;
+            `${BASE}/login.html?next=${next}`;
     }
 
     async function apiRequest(url, options = {}) {
@@ -276,7 +276,7 @@ document.addEventListener('DOMContentLoaded', function () {
     async function getCsrfToken() {
 
         const data = await apiRequest(
-            '/api/v1/auth/csrf'
+            `${BASE}/api/v1/auth/csrf`
         );
 
         if (!data.csrf_token) {
@@ -501,7 +501,7 @@ document.addEventListener('DOMContentLoaded', function () {
             `${displayedYear}-${pad(displayedMonth + 1)}`;
 
         const url =
-            `/api/v1/resources/services/${serviceId}/availability` +
+            `${BASE}/api/v1/resources/services/${serviceId}/availability` +
             `?month=${encodeURIComponent(month)}` +
             `&provider_id=${providerId}`;
 
@@ -951,7 +951,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const data = await apiRequest(
 
-                `/api/v1/resources/bookings/${bookingId}/reschedule`,
+                `${BASE}/api/v1/resources/bookings/${bookingId}/reschedule`,
 
                 {
 
@@ -994,7 +994,7 @@ document.addEventListener('DOMContentLoaded', function () {
             window.setTimeout(function () {
 
                 window.location.href =
-                    '/resources/bookings';
+                    `${BASE}/resources/bookings`;
 
             }, 1500);
 

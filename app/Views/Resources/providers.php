@@ -7,9 +7,13 @@
           content="width=device-width, initial-scale=1.0">
 
     <title>Service Providers</title>
+    <link rel="icon" href="/assets/images/ashesi-logo.png">
+    <link rel="stylesheet" href="/assets/css/styles.css">
+    <link rel="stylesheet" href="/assets/css/resources.css">
 </head>
 
-<body>
+<body class="resources-page">
+<main class="container page"><div class="booking-container">
 
     <h1>
         <?= htmlspecialchars($selectedService, ENT_QUOTES, "UTF-8") ?>
@@ -57,5 +61,10 @@
         <a href="/resources">Back to Services</a>
     </p>
 
+</div></main>
+    <script src="/assets/js/ui.js"></script>
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/shop-common.js"></script>
+    <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 </html>

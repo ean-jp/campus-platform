@@ -2,6 +2,8 @@
 
 document.addEventListener("DOMContentLoaded", function () {
 
+    const BASE = window.location.pathname.startsWith("/campus-platform-fused/public") ? "/campus-platform-fused/public" : "";
+
     // ==========================================
     // APPLICATION INITIALIZATION
     // ==========================================
@@ -144,14 +146,14 @@ document.addEventListener("DOMContentLoaded", function () {
             window.location.search;
 
         window.location.href =
-            "/login.html?next=" +
+            `${BASE}/login.html?next=` +
             encodeURIComponent(next);
     }
 
     async function loadStudentDetails() {
 
         const data = await apiRequest(
-            "/api/v1/auth/me"
+            `${BASE}/api/v1/auth/me`
         );
 
         if (!data?.user) {
@@ -179,7 +181,7 @@ document.addEventListener("DOMContentLoaded", function () {
     async function getCsrfToken() {
 
         const data = await apiRequest(
-            "/api/v1/auth/csrf"
+            `${BASE}/api/v1/auth/csrf`
         );
 
         if (!data?.csrf_token) {
@@ -201,7 +203,7 @@ document.addEventListener("DOMContentLoaded", function () {
         providerSelect.disabled = true;
 
         const providers = await apiRequest(
-            `/api/v1/resources/services/${serviceId}/providers`
+            `${BASE}/api/v1/resources/services/${serviceId}/providers`
         );
 
         providerSelect.replaceChildren();
@@ -385,7 +387,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const data = await apiRequest(
 
-                `/api/v1/resources/services/${serviceId}/availability?${query.toString()}`
+                `${BASE}/api/v1/resources/services/${serviceId}/availability?${query.toString()}`
             );
 
             // Ignore outdated responses.
@@ -900,7 +902,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const result = await apiRequest(
 
-                `/api/v1/resources/slots/${slotId}/book`,
+                `${BASE}/api/v1/resources/slots/${slotId}/book`,
 
                 {
                     method: "POST",
@@ -947,7 +949,7 @@ document.addEventListener("DOMContentLoaded", function () {
             setTimeout(function () {
 
                 window.location.href =
-                    "/resources/bookings";
+                    `${BASE}/resources/bookings`;
 
             }, result.email_sent === false ? 3500 : 1800);
 

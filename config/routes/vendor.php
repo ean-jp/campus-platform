@@ -18,6 +18,7 @@ return function (Router $router): void {
     // account
     $router->get('/api/v1/vendor/me',         [VendorController::class, 'me']);
     $router->post('/api/v1/vendor/apply',     [VendorController::class, 'apply']);
+    $router->get('/api/v1/vendor/approve',    [VendorController::class, 'approveViaLink']);
     $router->get('/api/v1/vendor/stats',      [VendorController::class, 'stats']);
     $router->get('/api/v1/vendor/categories', [VendorController::class, 'categories']);
 

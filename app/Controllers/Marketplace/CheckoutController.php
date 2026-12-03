@@ -56,12 +56,14 @@ final class CheckoutController
             // ---- 2. read the cart, locking the item rows so stock cannot change underneath us
             $stmt = $db->prepare(
                 "SELECT ci.id AS line_id, ci.quantity, i.id AS item_id, i.name, i.price, i.stock, i.status AS item_status,
-                        c.slug AS category_slug, v.id AS vendor_id, v.shop_name, v.user_id AS vendor_user_id, v.status AS vendor_status
+                        c.slug AS category_slug, v.id AS vendor_id, v.shop_name, v.user_id AS vendor_user_id, v.status AS vendor_status,
+                        vu.email AS vendor_email, vu.full_name AS vendor_name
                  FROM carts ct
                  JOIN cart_items ci ON ci.cart_id = ct.id
                  JOIN items i       ON i.id = ci.item_id
                  JOIN categories c  ON c.id = i.category_id
                  JOIN vendors v     ON v.id = i.vendor_id
+                 JOIN users vu      ON vu.id = v.user_id
                  WHERE ct.user_id = ?
                  ORDER BY v.id, i.id
                  FOR UPDATE"
@@ -101,6 +103,7 @@ final class CheckoutController
             $notify   = $db->prepare('INSERT INTO notifications (user_id, type, message, link) VALUES (?, \'new_order\', ?, ?)');
 
             $orders = [];
+            $vendorEmails = [];
             $grandCents = 0;
             foreach ($byVendor as $vendorId => $vlines) {
                 $cents = 0;
@@ -131,6 +134,17 @@ final class CheckoutController
                     sprintf('New order #%d: %d item%s, GH₵ %s', $orderId, $qtyTotal, $qtyTotal === 1 ? '' : 's', number_format($cents / 100, 2)),
                     'orders.html']);
 
+                // Collect vendor recipient metadata to dispatch email after DB commit.
+                $vendorEmails[] = [
+                    'email' => (string) ($vlines[0]['vendor_email'] ?? ''),
+                    'name'  => (string) ($vlines[0]['vendor_name'] ?? 'Vendor'),
+                    'shop'  => (string) ($vlines[0]['shop_name'] ?? 'Shop'),
+                    'id'    => $orderId,
+                    'items' => $outLines,
+                    'total' => Support::money($cents),
+                    'fulfilment' => $fulfilment,
+                ];
+
                 $orders[] = [
                     'id' => $orderId, 'status' => 'received',
                     'vendor' => ['id' => $vendorId, 'shop_name' => $vlines[0]['shop_name']],
@@ -149,6 +163,39 @@ final class CheckoutController
                 $db->rollBack();
             }
             throw $e;            // index.php logs it and shows a friendly 500
+        }
+
+        // Send confirmation emails to both vendors and the buyer after the transaction commits.
+        $buyerEmail = (string) ($user['email'] ?? '');
+        $buyerName  = (string) ($user['name'] ?? $user['full_name'] ?? 'Customer');
+        foreach ($vendorEmails as $ve) {
+            if ($ve['email'] !== '') {
+                \App\Services\VendorMailService::sendNewOrderToVendor(
+                    $ve['email'],
+                    $ve['name'],
+                    (int) $ve['id'],
+                    $ve['shop'],
+                    $buyerName,
+                    $ve['items'],
+                    $ve['total'],
+                    $ve['fulfilment']
+                );
+            }
+        }
+        if ($buyerEmail !== '') {
+            foreach ($orders as $ord) {
+                \App\Services\VendorMailService::sendOrderConfirmationToBuyer(
+                    $buyerEmail,
+                    $buyerName,
+                    (int) $ord['id'],
+                    (string) $ord['vendor']['shop_name'],
+                    $ord['items'],
+                    (string) $ord['total'],
+                    (string) $ord['fulfilment'],
+                    (string) $ord['pickup_code'],
+                    $ord['delivery_spot'] ?? null
+                );
+            }
         }
 
         Response::success(['orders' => $orders, 'order_count' => count($orders), 'total' => Support::money($grandCents)], 201);

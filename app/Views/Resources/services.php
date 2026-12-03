@@ -27,11 +27,12 @@
     <link rel="stylesheet"
           href="/assets/css/resources.css">
 
+    <link rel="icon" href="/assets/images/ashesi-logo.png">
 </head>
 
 <body class="resources-page">
 
-    <main class="booking-container resource-home">
+    <main class="container page booking-container resource-home">
 
         <!-- HOMEPAGE NAVIGATION -->
 
@@ -157,6 +158,10 @@
 
     </main>
 
+    <script src="/assets/js/ui.js"></script>
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/shop-common.js"></script>
+    <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 
 </html>

@@ -27,9 +27,12 @@ function escapeHtml($value): string
 
     <script src="/assets/js/resources.js" defer></script>
 
+    <link rel="icon" href="/assets/images/ashesi-logo.png">
+    <link rel="stylesheet" href="/assets/css/styles.css">
+    <link rel="stylesheet" href="/assets/css/resources.css">
 </head>
 
-<body>
+<body class="resources-page">
 
     <header>
 
@@ -49,7 +52,7 @@ function escapeHtml($value): string
 
     <hr>
 
-    <main>
+    <main class="container page"><div class="booking-container">
 
         <div id="resource-message" role="status"></div>
 
@@ -127,12 +130,16 @@ function escapeHtml($value): string
             <a href="/resources">Back to Services</a>
         </p>
 
-    </main>
+    </div></main>
 
     <footer>
         <p>Campus Platform | Campus Resources</p>
     </footer>
 
+    <script src="/assets/js/ui.js"></script>
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/shop-common.js"></script>
+    <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 
 </html>

@@ -92,11 +92,12 @@ foreach ($bookingHistory as $booking) {
 
     <script src="/assets/js/resources.js" defer></script>
 
+    <link rel="icon" href="/assets/images/ashesi-logo.png">
 </head>
 
 <body class="my-bookings-page">
 
-    <main class="my-bookings-container">
+    <main class="container page my-bookings-container">
 
         <!-- PAGE HEADER -->
 
@@ -528,6 +529,10 @@ foreach ($bookingHistory as $booking) {
 
     </main>
 
+    <script src="/assets/js/ui.js"></script>
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/shop-common.js"></script>
+    <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 
 </html>

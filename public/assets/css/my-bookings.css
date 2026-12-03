@@ -989,3 +989,26 @@
         scroll-behavior: auto !important;
     }
 }
+
+/* FIX PRIMARY BOOKING BUTTONS */
+
+.my-bookings-container .bookings-primary-button {
+    background: #AC3033;
+    color: #ffffff;
+    border: 1px solid #AC3033;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.my-bookings-container .bookings-primary-button:hover {
+    background: #8E2427;
+    color: #ffffff;
+    border-color: #8E2427;
+}
+
+.my-bookings-container .bookings-primary-button:active {
+    background: #792023;
+    color: #ffffff;
+    transform: none;
+}

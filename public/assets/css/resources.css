@@ -908,3 +908,52 @@
 .time-grid .empty-state {
     grid-column: 1 / -1;
 }
+
+/* ==========================================
+   CAMPUS RESOURCES HOMEPAGE NAVIGATION
+   ========================================== */
+
+.resource-home-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    margin-bottom: 24px;
+}
+
+.resource-home .resource-back-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px 22px;
+    background: transparent;
+    color: var(--red);
+    border: 1px solid var(--red);
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: 0.2s ease;
+}
+
+.resource-home .resource-back-link span {
+    font-size: 18px;
+    line-height: 1;
+}
+
+.resource-home .resource-back-link:hover {
+    background: var(--red);
+    color: #ffffff;
+}
+
+@media (max-width: 650px) {
+
+    .resource-home-navigation {
+        margin-bottom: 20px;
+    }
+
+    .resource-home .resource-back-link {
+        padding: 10px 16px;
+        font-size: 12px;
+    }
+}

@@ -125,7 +125,7 @@ INSERT INTO resource_services (id, name, description) VALUES
 (1, 'Academic Advising', 'Get guidance on your courses and academic progress.'),
 (2, 'Peer Tutoring', 'Receive academic assistance from peer tutors.'),
 (3, 'Counselling', 'Access confidential student support services.'),
-(4, 'Career Services', 'Get advice on internships and career development.');
+(4, 'Writing Centre', 'Receive support with academic writing and assignments.');
 
 INSERT INTO providers (id, service_id, name) VALUES
 (1, 1, 'Academic Advisor A'),
@@ -133,7 +133,7 @@ INSERT INTO providers (id, service_id, name) VALUES
 (3, 2, 'Peer Tutor A'),
 (4, 2, 'Peer Tutor B'),
 (5, 3, 'Counsellor A'),
-(6, 4, 'Career Advisor A');
+(6, 4, 'Writing Centre Tutor A');
 
 -- Time slots: the next 7 days from the day you import, 3 per provider per day
 INSERT INTO time_slots (provider_id, slot_date, start_time, end_time) VALUES

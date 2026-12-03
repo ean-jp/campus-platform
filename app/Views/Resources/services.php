@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -31,6 +32,22 @@
 <body class="resources-page">
 
     <main class="booking-container resource-home">
+
+        <!-- HOMEPAGE NAVIGATION -->
+
+        <nav class="resource-home-navigation"
+             aria-label="Homepage navigation">
+
+            <a href="/shop/index.html"
+               class="my-bookings-link resource-back-link">
+
+                <span aria-hidden="true">&larr;</span>
+
+                Back to Home
+
+            </a>
+
+        </nav>
 
         <header class="booking-header">
 

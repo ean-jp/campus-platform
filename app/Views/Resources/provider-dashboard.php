@@ -26,6 +26,14 @@ function pdStatus(string $status): string
     return ucwords(str_replace('_', ' ', $status));
 }
 
+$serviceNames = array_values(array_unique(array_filter(
+    array_column($profiles ?? [], 'service_name')
+)));
+
+$dashboardTitle = count($serviceNames) === 1
+    ? $serviceNames[0] . ' Dashboard'
+    : 'Provider Dashboard';
+
 $statCards = [
     'total_bookings' => 'Total Bookings',
     'upcoming_bookings' => 'Upcoming',
@@ -71,7 +79,7 @@ $appointmentSections = [
     <meta name="csrf-token"
           content="<?= pdEscape($csrfToken) ?>">
 
-    <title>Provider Dashboard | Campus Platform</title>
+    <title><?= pdEscape($dashboardTitle) ?> | Campus Platform</title>
 
     <link rel="preconnect"
           href="https://fonts.googleapis.com">
@@ -113,7 +121,7 @@ $appointmentSections = [
             class="provider-logo"
         >
 
-        <h1>Provider Dashboard</h1>
+        <h1><?= pdEscape($dashboardTitle) ?></h1>
 
         <p>
             Manage your appointments and availability.
@@ -139,9 +147,9 @@ $appointmentSections = [
 
         </div>
 
-        <a href="/resources"
+        <a href="/shop/index.html"
            class="provider-outline-button">
-            Campus Resources
+            Marketplace
         </a>
 
     </header>

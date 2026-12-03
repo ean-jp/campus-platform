@@ -6,7 +6,8 @@ namespace App\Services;
 use App\Core\Env;
 
 /**
- * Sends the verification emails with PHPMailer over SMTP.
+ * Builds the verification emails and hands them to Mailer::send().
+ * How mail leaves the server (smtp / brevo / log) is set by MAIL_DRIVER in .env.
  *
  * Install once, from the project root:   composer require phpmailer/phpmailer
  *
@@ -41,68 +42,14 @@ final class MailService
               . '<p>Your code is: <strong style="font-size:20px;letter-spacing:3px">' . $code . '</strong></p>'
               . "<p>It expires in {$minutes} minutes. If you did not ask for it, ignore this email.</p>";
 
-        $host = trim((string) Env::get('MAIL_HOST', ''));
-
-        // No mail server configured: development shortcut, code goes to the error log.
-        if ($host === '') {
-            if (Env::get('APP_ENV') === 'development') {
-                error_log("[DEV MAIL] to={$to} purpose={$purpose} code={$code}");
-                return true;
-            }
-            error_log('MailService: MAIL_HOST is not set, so no email was sent.');
-            return false;
-        }
-
-        $base = defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2);
-        $autoload = $base . '/vendor/autoload.php';
-        if (!is_file($autoload)) {
-            error_log('MailService: PHPMailer is not installed. Run "composer require phpmailer/phpmailer" in ' . $base);
-            return false;
-        }
-        require_once $autoload;
-
-        $encryption = strtolower(trim((string) Env::get('MAIL_ENCRYPTION', 'tls')));
-        $user = (string) Env::get('MAIL_USER', '');
-        $from = (string) Env::get('MAIL_FROM', '') ?: $user;
-        if ($from === '') {
-            $from = 'no-reply@campus-platform.test';
-        }
-
-        try {
-            $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
-            $mail->isSMTP();
-            $mail->Host    = $host;
-            $mail->Port    = (int) Env::get('MAIL_PORT', '587');
-            $mail->Timeout = 15;                         // seconds; do not hang the sign-up request
-            $mail->CharSet = 'UTF-8';
-
-            if ($encryption === 'ssl' || $encryption === 'smtps') {
-                $mail->SMTPSecure = \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS;
-            } elseif ($encryption === 'none' || $encryption === '') {
-                $mail->SMTPSecure  = '';
-                $mail->SMTPAutoTLS = false;
-            } else {
-                $mail->SMTPSecure = \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
-            }
-
-            $mail->SMTPAuth = $user !== '';
-            if ($mail->SMTPAuth) {
-                $mail->Username = $user;
-                $mail->Password = (string) Env::get('MAIL_PASS', '');
-            }
-
-            $mail->setFrom($from, (string) Env::get('MAIL_FROM_NAME', 'Campus Platform'));
-            $mail->addAddress($to, $name);
-            $mail->isHTML(true);
-            $mail->Subject = $subject;
-            $mail->Body    = $html;
-            $mail->AltBody = $text;
-            $mail->send();
+        // Development shortcut: SMTP chosen but no mail server set, so the code goes to the error log.
+        if (Mailer::driver() === 'smtp'
+            && trim((string) Env::get('MAIL_HOST', '')) === ''
+            && Env::get('APP_ENV') === 'development') {
+            error_log("[DEV MAIL] to={$to} purpose={$purpose} code={$code}");
             return true;
-        } catch (\Throwable $e) {
-            // The real reason (wrong password, blocked port, certificate problem...) is here.
-            error_log('MailService error sending to ' . $to . ': ' . $e->getMessage());
-            return false;
         }
+
+        return Mailer::send($to, $name, $subject, $html, $text);
     }
 }

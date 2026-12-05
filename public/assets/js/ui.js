@@ -118,6 +118,36 @@
     });
   }
 
+  var THEME_KEY = 'campus-theme';
+
+  function getTheme() {
+    var saved = '';
+    try { saved = localStorage.getItem(THEME_KEY) || ''; } catch (e) {}
+    if (saved === 'dark' || saved === 'light') return saved;
+    var attr = document.documentElement.getAttribute('data-theme');
+    if (attr === 'dark' || attr === 'light') return attr;
+    return global.matchMedia && global.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+
+  function setTheme(theme) {
+    var next = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+    return next;
+  }
+
+  function toggleTheme() {
+    return setTheme(getTheme() === 'dark' ? 'light' : 'dark');
+  }
+
+  // Apply saved theme immediately on load
+  try {
+    var initial = localStorage.getItem(THEME_KEY);
+    if (initial === 'dark' || initial === 'light') {
+      document.documentElement.setAttribute('data-theme', initial);
+    }
+  } catch (e) {}
+
   global.UI = {
     toast: toast,
     success: function (m) { return toast(m, 'success'); },
@@ -127,6 +157,9 @@
     empty: empty,
     setBusy: setBusy,
     run: run,
-    fieldErrors: fieldErrors
+    fieldErrors: fieldErrors,
+    getTheme: getTheme,
+    setTheme: setTheme,
+    toggleTheme: toggleTheme
   };
 })(window);

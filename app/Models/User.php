@@ -94,6 +94,13 @@ final class User
         $st->execute([$hash, $id]);
     }
 
+    /** Save the SHA-256 hash of the "remember me" token (null = forget every remembered device). */
+    public static function setRememberTokenHash(int $id, ?string $hash): void
+    {
+        $st = Database::connection()->prepare('UPDATE users SET remember_token_hash = ? WHERE id = ?');
+        $st->execute([$hash, $id]);
+    }
+
     // ------------------------------------------------------------ roles
 
     /** True if this user owns a vendor shop that the admin has approved. */

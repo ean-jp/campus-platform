@@ -80,7 +80,7 @@ final class OrderController extends VendorBase
         try {
             // Lock this order row so two clicks (or two staff) can't change it at the same time.
             $stmt = $this->db->prepare(
-                'SELECT id, user_id, status, pickup_code FROM orders WHERE id = ? AND vendor_id = ? FOR UPDATE'
+                'SELECT id, user_id, status, total, pickup_code FROM orders WHERE id = ? AND vendor_id = ? FOR UPDATE'
             );
             $stmt->execute([$id, $vendor['id']]);
             $order = $stmt->fetch();
@@ -121,6 +121,22 @@ final class OrderController extends VendorBase
             $this->notify((int) $order['user_id'], 'order_status',
                 "Your order #$id from {$vendor['shop_name']} " . self::BUYER_MESSAGE[$to] . '.',
                 'orders.html?id=' . $id);
+
+            if ($to === 'completed') {
+                $vUserStmt = $this->db->prepare('SELECT email, full_name FROM users WHERE id = ?');
+                $vUserStmt->execute([$vendor['user_id']]);
+                $vUser = $vUserStmt->fetch();
+                if ($vUser && !empty($vUser['email'])) {
+                    $totalFormatted = 'GH₵ ' . number_format((float) ($order['total'] ?? 0), 2);
+                    \App\Services\VendorMailService::sendOrderCompletedToVendor(
+                        (string) $vUser['email'],
+                        (string) ($vUser['full_name'] ?: 'Vendor'),
+                        $id,
+                        (string) $vendor['shop_name'],
+                        $totalFormatted
+                    );
+                }
+            }
 
             $this->db->commit();
         } catch (Throwable $e) {

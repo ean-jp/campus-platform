@@ -10,7 +10,9 @@ Shop.boot('browse', function (app) {
     var activeCat = cats.filter(function (c) { return c.slug === p.category || String(c.id) === p.category; })[0];
     var keep = function (extra) { var o = { q: p.q, vendor: p.vendor, min_price: p.min_price, max_price: p.max_price, sort: p.sort, category: p.category }; Object.keys(extra).forEach(function (k) { o[k] = extra[k]; }); return o; };
 
-    app.appendChild(el('div', { class: 'page-head' }, el('div', null, el('span', { class: 'eyebrow', text: 'Marketplace' }), el('h1', { text: activeCat ? activeCat.name : (p.q ? 'Results for “' + p.q + '”' : 'Browse the shop') }))));
+    app.appendChild(el('div', { class: 'page-head' },
+      el('div', null, el('span', { class: 'eyebrow', text: 'Marketplace' }), el('h1', { text: activeCat ? activeCat.name : (p.q ? 'Results for “' + p.q + '”' : 'Browse the shop') })),
+      el('a', { class: 'btn ghost', href: Shop.url('orders.html') }, Shop.icon('receipt'), 'My orders')));
 
     // search + filters: a plain GET form, so every result page has a shareable URL
     var qInput = el('input', { name: 'q', value: p.q || '', placeholder: 'Search food, books, chargers…', 'aria-label': 'Search' });

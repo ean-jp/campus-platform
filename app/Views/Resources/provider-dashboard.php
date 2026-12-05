@@ -94,17 +94,17 @@ $appointmentSections = [
     >
 
     <link rel="stylesheet"
-          href="/assets/css/styles.css">
+          href="<?= APP_BASE ?>/assets/css/styles.css">
 
     <link rel="stylesheet"
-          href="/assets/css/provider-dashboard.css">
+          href="<?= APP_BASE ?>/assets/css/provider-dashboard.css">
 
     <script
-        src="/assets/js/provider-dashboard.js"
+        src="<?= APP_BASE ?>/assets/js/provider-dashboard.js"
         defer>
     </script>
 
-    <link rel="icon" href="/assets/images/ashesi-logo.png">
+    <link rel="icon" href="<?= APP_BASE ?>/assets/images/ashesi-logo.png">
 </head>
 
 <body class="provider-page">
@@ -117,7 +117,7 @@ $appointmentSections = [
     <header class="provider-header">
 
         <img
-            src="/assets/images/ashesi-logo.png"
+            src="<?= APP_BASE ?>/assets/images/ashesi-logo.png"
             alt="Ashesi University"
             class="provider-logo"
         >
@@ -148,7 +148,7 @@ $appointmentSections = [
 
         </div>
 
-        <a href="/shop/index.html"
+        <a href="<?= APP_BASE ?>/shop/index.html"
            class="provider-outline-button">
             Marketplace
         </a>
@@ -985,9 +985,9 @@ $appointmentSections = [
 
 </main>
 
-    <script src="/assets/js/ui.js"></script>
-    <script src="/assets/js/api.js"></script>
-    <script src="/assets/js/shop-common.js"></script>
+    <script src="<?= APP_BASE ?>/assets/js/ui.js"></script>
+    <script src="<?= APP_BASE ?>/assets/js/api.js"></script>
+    <script src="<?= APP_BASE ?>/assets/js/shop-common.js"></script>
     <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 

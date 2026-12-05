@@ -333,7 +333,7 @@ final class ProviderController
         if (!$user || empty($user['id'])) {
 
             header(
-                'Location: /login.html?next=/resources/provider/dashboard'
+                'Location: ' . APP_BASE . '/login.html?next=' . APP_BASE . '/resources/provider/dashboard'
             );
 
             exit;
@@ -348,7 +348,7 @@ final class ProviderController
             \Session::destroy();
 
             header(
-                'Location: /login.html?next=/resources/provider/dashboard'
+                'Location: ' . APP_BASE . '/login.html?next=' . APP_BASE . '/resources/provider/dashboard'
             );
 
             exit;

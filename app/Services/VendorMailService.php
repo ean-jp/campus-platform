@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Env;
-use Throwable;
 
 /**
  * Handles all email notifications for the Vendor ecosystem:
@@ -16,92 +15,49 @@ use Throwable;
  */
 final class VendorMailService
 {
-    /** Base URL of the public web root */
+    /** Full link to a page. APP_URL in .env wins; otherwise built from the current request. */
     public static function siteUrl(string $path = ''): string
     {
-        $proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-        $path = ltrim($path, '/');
-        return "{$proto}://{$host}/campus-platform-fused/public/{$path}";
+        $root = rtrim(trim((string) Env::get('APP_URL', '')), '/');
+        if ($root === '') {
+            $proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+            $root = "{$proto}://{$host}" . (defined('APP_BASE') ? APP_BASE : '');
+        }
+        return $root . '/' . ltrim($path, '/');
+    }
+
+    /** Secret used to sign approval links. Empty means nothing is configured. */
+    private static function secret(): string
+    {
+        foreach (['APP_KEY', 'BREVO_API_KEY', 'MAIL_PASS'] as $key) {
+            $value = trim((string) Env::get($key, ''));
+            if ($value !== '') {
+                return $value;
+            }
+        }
+        return '';
     }
 
     /** Generate secure HMAC approval token for a vendor application */
     public static function generateApprovalToken(int $vendorId): string
     {
-        $secret = (string) (Env::get('MAIL_PASS') ?: 'campus_platform_secret_key');
+        $secret = self::secret() ?: bin2hex(random_bytes(32)); // never a guessable default
         return hash_hmac('sha256', "approve_vendor_{$vendorId}", $secret);
     }
 
     /** Validate HMAC approval token */
     public static function verifyApprovalToken(int $vendorId, string $token): bool
     {
-        $expected = self::generateApprovalToken($vendorId);
-        return hash_equals($expected, $token);
+        return self::secret() !== '' && hash_equals(self::generateApprovalToken($vendorId), $token);
     }
 
     /**
-     * Send email via PHPMailer over SMTP
+     * Send through the shared Mailer, so MAIL_DRIVER (smtp / brevo / log) applies here too.
      */
     public static function send(string $to, string $toName, string $subject, string $htmlBody, string $altText = ''): bool
     {
-        $host = trim((string) Env::get('MAIL_HOST', ''));
-        if ($host === '') {
-            error_log("[DEV VENDOR MAIL] to={$to} subject={$subject}");
-            return true;
-        }
-
-        $base = defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2);
-        $autoload = $base . '/vendor/autoload.php';
-        if (!is_file($autoload)) {
-            error_log('VendorMailService: vendor/autoload.php not found');
-            return false;
-        }
-        require_once $autoload;
-
-        $encryption = strtolower(trim((string) Env::get('MAIL_ENCRYPTION', 'tls')));
-        $user = (string) Env::get('MAIL_USER', '');
-        $from = (string) Env::get('MAIL_FROM', '') ?: $user;
-        if ($from === '') {
-            $from = 'no-reply@campus-platform.test';
-        }
-
-        try {
-            $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
-            $mail->isSMTP();
-            $mail->Host    = $host;
-            $mail->Port    = (int) Env::get('MAIL_PORT', '587');
-            $mail->Timeout = 15;
-            $mail->CharSet = 'UTF-8';
-
-            if ($encryption === 'ssl' || $encryption === 'smtps') {
-                $mail->SMTPSecure = \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS;
-            } elseif ($encryption === 'none' || $encryption === '') {
-                $mail->SMTPSecure  = '';
-                $mail->SMTPAutoTLS = false;
-            } else {
-                $mail->SMTPSecure = \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
-            }
-
-            $mail->SMTPAuth = $user !== '';
-            if ($mail->SMTPAuth) {
-                $mail->Username = $user;
-                $mail->Password = (string) Env::get('MAIL_PASS', '');
-            }
-
-            $mail->setFrom($from, (string) Env::get('MAIL_FROM_NAME', 'Campus Platform'));
-            $mail->addReplyTo($from, (string) Env::get('MAIL_FROM_NAME', 'Campus Platform'));
-            $mail->addAddress($to, $toName);
-            $mail->isHTML(true);
-            $mail->Subject = $subject;
-            $mail->Body    = $htmlBody;
-            $mail->AltBody = $altText ?: strip_tags($htmlBody);
-
-            $mail->send();
-            return true;
-        } catch (Throwable $e) {
-            error_log('VendorMailService error sending to ' . $to . ': ' . $e->getMessage());
-            return false;
-        }
+        return Mailer::send($to, $toName, $subject, $htmlBody, $altText);
     }
 
     /**
@@ -109,7 +65,7 @@ final class VendorMailService
      */
     public static function sendApplicationReceivedAdmin(array $vendor, array $user): bool
     {
-        $adminEmail = (string) (Env::get('MAIL_USER') ?: 'ivan.addo67@gmail.com');
+        $adminEmail = (string) (Env::get('ADMIN_EMAIL') ?: Env::get('MAIL_FROM') ?: Env::get('MAIL_USER') ?: '');
         $shopName   = htmlspecialchars($vendor['shop_name'] ?? 'Shop', ENT_QUOTES, 'UTF-8');
         $userName   = htmlspecialchars($user['name'] ?? $user['full_name'] ?? 'Applicant', ENT_QUOTES, 'UTF-8');
         $userEmail  = htmlspecialchars($user['email'] ?? '', ENT_QUOTES, 'UTF-8');

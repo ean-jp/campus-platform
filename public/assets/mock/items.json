@@ -8,7 +8,7 @@
       "price": 95,
       "stock": 15,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/37.jpg",
       "category": {
         "id": 4,
         "name": "Fashion & Accessories",
@@ -32,7 +32,7 @@
       "price": 30,
       "stock": 20,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/36.jpg",
       "category": {
         "id": 4,
         "name": "Fashion & Accessories",
@@ -56,7 +56,7 @@
       "price": 40,
       "stock": 35,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/35.jpg",
       "category": {
         "id": 4,
         "name": "Fashion & Accessories",
@@ -80,7 +80,7 @@
       "price": 35,
       "stock": 25,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/34.jpg",
       "category": {
         "id": 4,
         "name": "Fashion & Accessories",
@@ -104,7 +104,7 @@
       "price": 120,
       "stock": 30,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/33.jpg",
       "category": {
         "id": 4,
         "name": "Fashion & Accessories",
@@ -128,7 +128,7 @@
       "price": 70,
       "stock": 20,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/32.jpg",
       "category": {
         "id": 4,
         "name": "Fashion & Accessories",
@@ -152,7 +152,7 @@
       "price": 20,
       "stock": 40,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/31.jpg",
       "category": {
         "id": 4,
         "name": "Fashion & Accessories",
@@ -176,7 +176,7 @@
       "price": 10,
       "stock": 45,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/30.jpg",
       "category": {
         "id": 3,
         "name": "Stationery & Books",
@@ -200,7 +200,7 @@
       "price": 60,
       "stock": 25,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/29.jpg",
       "category": {
         "id": 3,
         "name": "Stationery & Books",
@@ -224,7 +224,7 @@
       "price": 0.5,
       "stock": 500,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/28.jpg",
       "category": {
         "id": 3,
         "name": "Stationery & Books",
@@ -248,7 +248,7 @@
       "price": 8,
       "stock": 70,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/27.jpg",
       "category": {
         "id": 3,
         "name": "Stationery & Books",
@@ -272,7 +272,7 @@
       "price": 85,
       "stock": 20,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/26.jpg",
       "category": {
         "id": 3,
         "name": "Stationery & Books",
@@ -296,7 +296,7 @@
       "price": 15,
       "stock": 50,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/25.jpg",
       "category": {
         "id": 3,
         "name": "Stationery & Books",
@@ -320,7 +320,7 @@
       "price": 12,
       "stock": 80,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/24.jpg",
       "category": {
         "id": 3,
         "name": "Stationery & Books",
@@ -344,7 +344,7 @@
       "price": 25,
       "stock": 60,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/23.jpg",
       "category": {
         "id": 3,
         "name": "Stationery & Books",
@@ -368,7 +368,7 @@
       "price": 3,
       "stock": 200,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/22.jpg",
       "category": {
         "id": 2,
         "name": "Snacks & Drinks",
@@ -392,7 +392,7 @@
       "price": 14,
       "stock": 35,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/21.jpg",
       "category": {
         "id": 2,
         "name": "Snacks & Drinks",
@@ -416,7 +416,7 @@
       "price": 15,
       "stock": 40,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/20.jpg",
       "category": {
         "id": 2,
         "name": "Snacks & Drinks",
@@ -440,7 +440,7 @@
       "price": 10,
       "stock": 60,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/19.jpg",
       "category": {
         "id": 2,
         "name": "Snacks & Drinks",
@@ -464,7 +464,7 @@
       "price": 20,
       "stock": 40,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/18.jpg",
       "category": {
         "id": 2,
         "name": "Snacks & Drinks",
@@ -488,7 +488,7 @@
       "price": 18,
       "stock": 50,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/17.jpg",
       "category": {
         "id": 2,
         "name": "Snacks & Drinks",
@@ -512,7 +512,7 @@
       "price": 10,
       "stock": 30,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/16.jpg",
       "category": {
         "id": 2,
         "name": "Snacks & Drinks",
@@ -536,7 +536,7 @@
       "price": 6,
       "stock": 90,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/15.jpg",
       "category": {
         "id": 2,
         "name": "Snacks & Drinks",
@@ -560,7 +560,7 @@
       "price": 4,
       "stock": 100,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/14.jpg",
       "category": {
         "id": 2,
         "name": "Snacks & Drinks",
@@ -584,7 +584,7 @@
       "price": 14,
       "stock": 40,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/13.jpg",
       "category": {
         "id": 2,
         "name": "Snacks & Drinks",
@@ -608,7 +608,7 @@
       "price": 8,
       "stock": 70,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/12.jpg",
       "category": {
         "id": 2,
         "name": "Snacks & Drinks",
@@ -632,7 +632,7 @@
       "price": 5,
       "stock": 80,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/11.jpg",
       "category": {
         "id": 2,
         "name": "Snacks & Drinks",
@@ -656,7 +656,7 @@
       "price": 15,
       "stock": 50,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/10.jpg",
       "category": {
         "id": 2,
         "name": "Snacks & Drinks",
@@ -680,7 +680,7 @@
       "price": 12,
       "stock": 60,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/9.jpg",
       "category": {
         "id": 2,
         "name": "Snacks & Drinks",
@@ -704,7 +704,7 @@
       "price": 22,
       "stock": 20,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/8.jpg",
       "category": {
         "id": 1,
         "name": "Food & Meals",
@@ -728,7 +728,7 @@
       "price": 20,
       "stock": 50,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/7.jpg",
       "category": {
         "id": 1,
         "name": "Food & Meals",
@@ -752,7 +752,7 @@
       "price": 28,
       "stock": 20,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/6.jpg",
       "category": {
         "id": 1,
         "name": "Food & Meals",
@@ -776,7 +776,7 @@
       "price": 25,
       "stock": 30,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/5.jpg",
       "category": {
         "id": 1,
         "name": "Food & Meals",
@@ -800,7 +800,7 @@
       "price": 35,
       "stock": 30,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/4.jpg",
       "category": {
         "id": 1,
         "name": "Food & Meals",
@@ -824,7 +824,7 @@
       "price": 45,
       "stock": 25,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/3.jpg",
       "category": {
         "id": 1,
         "name": "Food & Meals",
@@ -848,7 +848,7 @@
       "price": 30,
       "stock": 35,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/2.jpg",
       "category": {
         "id": 1,
         "name": "Food & Meals",
@@ -872,7 +872,7 @@
       "price": 35,
       "stock": 40,
       "in_stock": true,
-      "image": null,
+      "image": "assets/images/items/1.jpg",
       "category": {
         "id": 1,
         "name": "Food & Meals",

@@ -17,7 +17,7 @@
         "price": 40,
         "stock": 35,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/35.jpg",
         "category": {
           "id": 4,
           "name": "Fashion & Accessories",
@@ -41,7 +41,7 @@
         "price": 35,
         "stock": 25,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/34.jpg",
         "category": {
           "id": 4,
           "name": "Fashion & Accessories",
@@ -65,7 +65,7 @@
         "price": 120,
         "stock": 30,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/33.jpg",
         "category": {
           "id": 4,
           "name": "Fashion & Accessories",
@@ -89,7 +89,7 @@
         "price": 95,
         "stock": 15,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/37.jpg",
         "category": {
           "id": 4,
           "name": "Fashion & Accessories",
@@ -113,7 +113,7 @@
         "price": 30,
         "stock": 20,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/36.jpg",
         "category": {
           "id": 4,
           "name": "Fashion & Accessories",
@@ -137,7 +137,7 @@
         "price": 20,
         "stock": 40,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/31.jpg",
         "category": {
           "id": 4,
           "name": "Fashion & Accessories",
@@ -161,7 +161,7 @@
         "price": 70,
         "stock": 20,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/32.jpg",
         "category": {
           "id": 4,
           "name": "Fashion & Accessories",

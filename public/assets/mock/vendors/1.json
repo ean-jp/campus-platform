@@ -17,7 +17,7 @@
         "price": 45,
         "stock": 25,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/3.jpg",
         "category": {
           "id": 1,
           "name": "Food & Meals",
@@ -41,7 +41,7 @@
         "price": 35,
         "stock": 30,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/4.jpg",
         "category": {
           "id": 1,
           "name": "Food & Meals",
@@ -65,7 +65,7 @@
         "price": 35,
         "stock": 40,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/1.jpg",
         "category": {
           "id": 1,
           "name": "Food & Meals",
@@ -89,7 +89,7 @@
         "price": 28,
         "stock": 20,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/6.jpg",
         "category": {
           "id": 1,
           "name": "Food & Meals",
@@ -113,7 +113,7 @@
         "price": 20,
         "stock": 50,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/7.jpg",
         "category": {
           "id": 1,
           "name": "Food & Meals",
@@ -137,7 +137,7 @@
         "price": 25,
         "stock": 30,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/5.jpg",
         "category": {
           "id": 1,
           "name": "Food & Meals",
@@ -161,7 +161,7 @@
         "price": 22,
         "stock": 20,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/8.jpg",
         "category": {
           "id": 1,
           "name": "Food & Meals",
@@ -185,7 +185,7 @@
         "price": 30,
         "stock": 35,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/2.jpg",
         "category": {
           "id": 1,
           "name": "Food & Meals",

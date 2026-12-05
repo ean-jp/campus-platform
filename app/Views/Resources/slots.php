@@ -25,11 +25,11 @@ function escapeHtml($value): string
 
     <title>Appointment Availability | Campus Platform</title>
 
-    <script src="/assets/js/resources.js" defer></script>
+    <script src="<?= APP_BASE ?>/assets/js/resources.js" defer></script>
 
-    <link rel="icon" href="/assets/images/ashesi-logo.png">
-    <link rel="stylesheet" href="/assets/css/styles.css">
-    <link rel="stylesheet" href="/assets/css/resources.css">
+    <link rel="icon" href="<?= APP_BASE ?>/assets/images/ashesi-logo.png">
+    <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/styles.css">
+    <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/resources.css">
 </head>
 
 <body class="resources-page">
@@ -40,11 +40,11 @@ function escapeHtml($value): string
 
         <nav>
 
-            <a href="/resources">Campus Resources</a>
+            <a href="<?= APP_BASE ?>/resources">Campus Resources</a>
 
             |
 
-            <a href="/resources/bookings">My Bookings</a>
+            <a href="<?= APP_BASE ?>/resources/bookings">My Bookings</a>
 
         </nav>
 
@@ -121,13 +121,13 @@ function escapeHtml($value): string
         <hr>
 
         <p>
-            <a href="/resources/services/<?= (int) $provider["service_id"] ?>/providers">
+            <a href="<?= APP_BASE ?>/resources/services/<?= (int) $provider["service_id"] ?>/providers">
                 Back to Providers
             </a>
         </p>
 
         <p>
-            <a href="/resources">Back to Services</a>
+            <a href="<?= APP_BASE ?>/resources">Back to Services</a>
         </p>
 
     </div></main>
@@ -136,9 +136,9 @@ function escapeHtml($value): string
         <p>Campus Platform | Campus Resources</p>
     </footer>
 
-    <script src="/assets/js/ui.js"></script>
-    <script src="/assets/js/api.js"></script>
-    <script src="/assets/js/shop-common.js"></script>
+    <script src="<?= APP_BASE ?>/assets/js/ui.js"></script>
+    <script src="<?= APP_BASE ?>/assets/js/api.js"></script>
+    <script src="<?= APP_BASE ?>/assets/js/shop-common.js"></script>
     <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 

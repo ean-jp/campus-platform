@@ -85,14 +85,14 @@ foreach ($bookingHistory as $booking) {
     >
 
     <link rel="stylesheet"
-          href="/assets/css/styles.css">
+          href="<?= APP_BASE ?>/assets/css/styles.css">
 
     <link rel="stylesheet"
-          href="/assets/css/my-bookings.css">
+          href="<?= APP_BASE ?>/assets/css/my-bookings.css">
 
-    <script src="/assets/js/resources.js" defer></script>
+    <script src="<?= APP_BASE ?>/assets/js/resources.js" defer></script>
 
-    <link rel="icon" href="/assets/images/ashesi-logo.png">
+    <link rel="icon" href="<?= APP_BASE ?>/assets/images/ashesi-logo.png">
 </head>
 
 <body class="my-bookings-page">
@@ -104,7 +104,7 @@ foreach ($bookingHistory as $booking) {
         <header class="my-bookings-header">
 
             <img
-                src="/assets/images/ashesi-logo.png"
+                src="<?= APP_BASE ?>/assets/images/ashesi-logo.png"
                 alt="Ashesi University"
                 class="my-bookings-logo"
             >
@@ -117,12 +117,12 @@ foreach ($bookingHistory as $booking) {
 
             <div class="my-bookings-header-actions">
 
-                <a href="/resources"
+                <a href="<?= APP_BASE ?>/resources"
                    class="bookings-outline-button">
                     &larr; Back to Campus Resources
                 </a>
 
-                <a href="/resources"
+                <a href="<?= APP_BASE ?>/resources"
                    class="bookings-primary-button">
                     + Book an Appointment
                 </a>
@@ -234,7 +234,7 @@ foreach ($bookingHistory as $booking) {
                         Browse campus resources to make a booking.
                     </p>
 
-                    <a href="/resources"
+                    <a href="<?= APP_BASE ?>/resources"
                        class="bookings-primary-button">
                         Book an Appointment
                     </a>
@@ -354,7 +354,7 @@ foreach ($bookingHistory as $booking) {
                                 <?php if ($booking['status'] === 'confirmed'): ?>
 
                                     <a
-                                        href="/resources/bookings/<?= (int) $booking['booking_id'] ?>/reschedule"
+                                        href="<?= APP_BASE ?>/resources/bookings/<?= (int) $booking['booking_id'] ?>/reschedule"
                                         class="bookings-primary-button"
                                     >
                                         Reschedule Appointment
@@ -529,9 +529,9 @@ foreach ($bookingHistory as $booking) {
 
     </main>
 
-    <script src="/assets/js/ui.js"></script>
-    <script src="/assets/js/api.js"></script>
-    <script src="/assets/js/shop-common.js"></script>
+    <script src="<?= APP_BASE ?>/assets/js/ui.js"></script>
+    <script src="<?= APP_BASE ?>/assets/js/api.js"></script>
+    <script src="<?= APP_BASE ?>/assets/js/shop-common.js"></script>
     <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 

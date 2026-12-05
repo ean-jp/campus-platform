@@ -7,7 +7,7 @@
     "price": 15,
     "stock": 50,
     "in_stock": true,
-    "image": null,
+    "image": "assets/images/items/25.jpg",
     "category": {
       "id": 3,
       "name": "Stationery & Books",
@@ -27,7 +27,13 @@
       "count": 0
     },
     "created_at": "2026-11-25 08:36:40",
-    "images": [],
+    "images": [
+      {
+        "id": 25,
+        "path": "assets/images/items/25.jpg",
+        "alt": "Highlighter Set (5 colours)"
+      }
+    ],
     "reviews": []
   }
 }

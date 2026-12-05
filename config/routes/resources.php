@@ -9,6 +9,9 @@ use App\Controllers\Resources\ProviderController;
 use App\Controllers\Resources\AvailabilityController;
 use App\Controllers\Resources\ReschedulingController;
 
+// Person 5 - Campus Resources.
+// Routes WITHOUT /api/ show a PHP page (HTML). Routes WITH /api/v1/ answer with JSON for the page's JavaScript.
+// The Ashesi-only and provider-only checks happen inside the controllers, on the server.
 return function (Router $router): void {
 
     // ==========================================
@@ -76,7 +79,7 @@ return function (Router $router): void {
     // ==========================================
 
     $router->post(
-        '/api/v1/resources/slots/{id}/book',
+        '/api/v1/resources/slots/{id}/book',   // POST because booking CHANGES data (a slot gets taken)
         [BookingController::class, 'book']
     );
 
@@ -142,7 +145,7 @@ return function (Router $router): void {
     );
 
     $router->post(
-        '/api/v1/resources/provider/bookings/{id}/notes',
+        '/api/v1/resources/provider/bookings/{id}/notes',   // provider-only: counselling notes are private
         [ProviderController::class, 'saveNotes']
     );
 

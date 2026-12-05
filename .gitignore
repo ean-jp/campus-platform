@@ -1,5 +1,6 @@
 
 # Environment variables and credentials
+# .env holds passwords and keys, so Git must never upload it (only .env.example, which has no secrets)
 .env
 .env.*
 !.env.example

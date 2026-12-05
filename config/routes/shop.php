@@ -13,6 +13,7 @@ use App\Core\Router;
 // Public: categories, items, vendors.  Login required: cart, checkout, orders, reports.
 return function (Router $router): void {
     // catalogue (no login needed)
+    // {id} in the path becomes $params['id'] in the controller
     $router->get('/api/v1/categories',   [CatalogController::class, 'categories']);
     $router->get('/api/v1/items',        [CatalogController::class, 'items']);
     $router->get('/api/v1/items/{id}',   [CatalogController::class, 'item']);
@@ -22,11 +23,11 @@ return function (Router $router): void {
     // cart
     $router->get('/api/v1/cart',               [CartController::class, 'show']);
     $router->post('/api/v1/cart/items',        [CartController::class, 'add']);
-    $router->patch('/api/v1/cart/items/{id}',  [CartController::class, 'update']);
-    $router->delete('/api/v1/cart/items/{id}', [CartController::class, 'remove']);
+    $router->patch('/api/v1/cart/items/{id}',  [CartController::class, 'update']);   // PATCH = change part of something (the quantity)
+    $router->delete('/api/v1/cart/items/{id}', [CartController::class, 'remove']);   // DELETE = remove the cart line
 
     // checkout + orders
-    $router->post('/api/v1/checkout',            [CheckoutController::class, 'place']);
+    $router->post('/api/v1/checkout',            [CheckoutController::class, 'place']);   // turns the cart into orders (one per vendor)
     $router->get('/api/v1/orders',               [OrderController::class, 'index']);
     $router->get('/api/v1/orders/{id}',          [OrderController::class, 'show']);
     $router->post('/api/v1/orders/{id}/cancel',  [OrderController::class, 'cancel']);

@@ -68,7 +68,7 @@
     color: var(--red);
     font-weight: 600;
     text-decoration: none;
-    transition: 0.2s ease;
+    transition: 0.2s ease;   /* smooth change instead of a jump */
 }
 
 .my-bookings-link:hover {
@@ -113,7 +113,7 @@
    ========================================== */
 
 .service-grid {
-    display: grid;
+    display: grid;   /* grid layout: places children in rows and columns */
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
 }
@@ -260,7 +260,7 @@
    ========================================== */
 
 .calendar-navigation {
-    display: flex;
+    display: flex;   /* flexbox: lines children up in a row (or column) */
     align-items: center;
     justify-content: space-between;
     gap: 8px;
@@ -645,6 +645,7 @@
 .resources-page button:focus-visible,
 .resources-page select:focus-visible,
 .resources-page input:focus-visible,
+/* accessibility: clear outline when moving around with the keyboard */
 .resources-page a:focus-visible {
     outline: 2px solid var(--red);
     outline-offset: 3px;
@@ -667,6 +668,7 @@
    TABLET RESPONSIVENESS
    ========================================== */
 
+/* responsive: the rules inside only apply on screens 900px wide or less (smaller screens) */
 @media (max-width: 900px) {
 
     .booking-container {
@@ -687,6 +689,7 @@
    MOBILE RESPONSIVENESS
    ========================================== */
 
+/* responsive: the rules inside only apply on screens 650px wide or less (smaller screens) */
 @media (max-width: 650px) {
 
     .resources-page {
@@ -743,6 +746,7 @@
     }
 }
 
+/* accessibility: less movement for people who turned off animations */
 @media (prefers-reduced-motion: reduce) {
 
     .resources-page *,
@@ -800,6 +804,7 @@
     text-decoration: underline;
 }
 
+/* responsive: the rules inside only apply on screens 650px wide or less (smaller screens) */
 @media (max-width: 650px) {
 
     .booking-header-actions {
@@ -912,6 +917,7 @@
     margin-bottom: 24px;
 }
 
+/* pill-shaped "Back to Home" link (border-radius: 999px makes the ends round) */
 .resource-home .resource-back-link {
     display: inline-flex;
     align-items: center;
@@ -938,6 +944,7 @@
     color: #ffffff;
 }
 
+/* responsive: the rules inside only apply on screens 650px wide or less (smaller screens) */
 @media (max-width: 650px) {
 
     .resource-home-navigation {

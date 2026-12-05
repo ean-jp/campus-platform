@@ -14,19 +14,22 @@ use Throwable;
 require_once BASE_PATH . '/app/Core/Session.php';
 require_once BASE_PATH . '/app/Middleware/AuthMiddleware.php';
 
+// Person 5: book, cancel and list campus-resource appointments.
+// Key rule: one time slot can NEVER be booked twice (see book() below).
 final class BookingController
 {
     // ==========================================
     // CSRF VALIDATION
     // ==========================================
 
+    // Refuse the request (403) unless it carries this session's CSRF token (stops forged requests from other sites).
     private static function validateCsrf(): void
     {
         $body = $_POST;
 
         $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
 
-        if (stripos($contentType, 'application/json') !== false) {
+        if (stripos($contentType, 'application/json') !== false) {   // the token may be inside a JSON body
 
             $decoded = json_decode(
                 file_get_contents('php://input'),
@@ -55,9 +58,10 @@ final class BookingController
     // USER ELIGIBILITY
     // ==========================================
 
+    // Only active, verified Ashesi accounts may book. Returns the user id.
     private static function requireEligibleUser(): int
     {
-        $user = \requireAshesi();
+        $user = \requireAshesi();   // guests get 403 even if they call the API directly
 
         $userId = (int) $user['id'];
 
@@ -88,6 +92,7 @@ final class BookingController
     // BOOK AN APPOINTMENT
     // ==========================================
 
+    // POST /api/v1/resources/slots/{id}/book
     public static function book(array $params): void
     {
         $userId = self::requireEligibleUser();
@@ -111,7 +116,7 @@ final class BookingController
 
         try {
 
-            $db->beginTransaction();
+            $db->beginTransaction();   // take the slot + create the booking: both or neither
 
             // Reserve the slot only if it is still available.
             $stmt = $db->prepare(
@@ -131,10 +136,10 @@ final class BookingController
                  ) > NOW()"
             );
 
-            $stmt->execute([$slotId]);
+            $stmt->execute([$slotId]);   // "AND t.is_booked = 0" in the UPDATE above is the anti-double-booking check
 
             // Prevent double booking.
-            if ($stmt->rowCount() !== 1) {
+            if ($stmt->rowCount() !== 1) {   // rowCount() = 0 means someone else took the slot first (or it is in the past)
 
                 $db->rollBack();
 
@@ -159,15 +164,15 @@ final class BookingController
                 $slotId
             ]);
 
-            $bookingId = (int) $db->lastInsertId();
+            $bookingId = (int) $db->lastInsertId();   // id of the new booking
 
             // Permanently save the booking.
-            $db->commit();
+            $db->commit();   // both changes saved together
 
         } catch (Throwable $e) {
 
             if ($db->inTransaction()) {
-                $db->rollBack();
+                $db->rollBack();   // undo the slot change if anything failed
             }
 
             error_log(
@@ -222,13 +227,14 @@ final class BookingController
             'slot_id' => $slotId,
             'status' => 'confirmed',
             'email_sent' => $emailSent
-        ], 201);
+        ], 201);   // 201 = Created
     }
 
     // ==========================================
     // CANCEL AN APPOINTMENT
     // ==========================================
 
+    // POST /api/v1/resources/bookings/{id}/cancel: cancel MY future booking and free the slot.
     public static function cancel(array $params): void
     {
         $userId = self::requireEligibleUser();
@@ -278,7 +284,7 @@ final class BookingController
                 $userId
             ]);
 
-            $booking = $stmt->fetch();
+            $booking = $stmt->fetch();   // "AND b.user_id = ?" means you can only find (and cancel) your OWN booking; FOR UPDATE locks it
 
             // Verify booking ownership.
             if (!$booking) {
@@ -303,7 +309,7 @@ final class BookingController
             }
 
             // Prevent cancellation of past appointments.
-            if (!(int) $booking['is_future']) {
+            if (!(int) $booking['is_future']) {   // is_future was worked out by MySQL with NOW()
 
                 $db->rollBack();
 
@@ -330,7 +336,7 @@ final class BookingController
 
             if ($stmt->rowCount() !== 1) {
 
-                throw new \RuntimeException(
+                throw new \RuntimeException(   // jump to catch -> rollBack
                     'Booking cancellation failed'
                 );
             }
@@ -391,6 +397,8 @@ final class BookingController
     // RETRIEVE USER BOOKINGS
     // ==========================================
 
+    // All bookings of one user with the slot, provider and service (JOINs).
+    // can_cancel = 1 only for confirmed bookings that are still in the future.
     private static function getUserBookings(
         int $userId
     ): array {
@@ -447,11 +455,12 @@ final class BookingController
     // MY BOOKINGS API
     // ==========================================
 
+    // GET /api/v1/resources/bookings: MY bookings as JSON.
     public static function bookings(
         array $params
     ): void {
 
-        $user = \requireLogin();
+        $user = \requireLogin();   // 401 if not logged in
 
         $userId = (int) $user['id'];
 
@@ -469,6 +478,7 @@ final class BookingController
     // MY BOOKINGS PAGE
     // ==========================================
 
+    // GET /resources/bookings: the "My bookings" HTML page.
     public static function bookingsPage(
         array $params
     ): void {
@@ -516,7 +526,7 @@ final class BookingController
         // Separate upcoming appointments from history.
         foreach ($bookings as $booking) {
 
-            if ((int) $booking['can_cancel'] === 1) {
+            if ((int) $booking['can_cancel'] === 1) {   // upcoming vs history
 
                 $upcomingBookings[] = $booking;
 
@@ -532,7 +542,7 @@ final class BookingController
         );
 
         // Generate a CSRF token for the booking interface.
-        $csrfToken = Csrf::token();
+        $csrfToken = Csrf::token();   // the view puts this token in the page so its Cancel buttons can send it
 
         // Prevent caching of private booking information.
         header('Cache-Control: no-store');

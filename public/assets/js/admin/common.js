@@ -29,6 +29,7 @@
   var A = { root: ROOT, me: null };
 
   // ---- 2. Building elements safely ----
+  // Build an element safely: el('a', { href: 'x.html', text: 'Open' }, child). textContent only, never innerHTML (stops XSS).
   function el(tag, props) {
     var n = document.createElement(tag);
     Object.keys(props || {}).forEach(function (k) {
@@ -52,7 +53,7 @@
   A.icon = function (name) { return el('i', { class: 'ic ic-' + name, 'aria-hidden': 'true' }); };
 
   // ---- 3. Formatting ----
-  A.money = function (n) { return 'GH₵ ' + Number(n || 0).toFixed(2); };
+  A.money = function (n) { return 'GH₵ ' + Number(n || 0).toFixed(2); };   // 12.5 -> 'GH₵ 12.50'
   A.date = function (iso, withTime) {
     if (!iso) return '—';
     var d = new Date(String(iso).replace(' ', 'T'));
@@ -68,7 +69,7 @@
     return out;
   };
   // Change the address bar (?status=pending) without reloading, so refresh keeps the tab.
-  A.setParams = function (p) {
+  A.setParams = function (p) {   // update ?status=... in the address without reloading (history.replaceState)
     var q = new URLSearchParams();
     Object.keys(p).forEach(function (k) { if (p[k] !== '' && p[k] !== null && p[k] !== undefined) q.set(k, p[k]); });
     history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
@@ -98,6 +99,7 @@
     { key: 'activity',   href: 'activity.html',   label: 'Activity',   icon: 'receipt' }
   ];
 
+  // One menu link; adds the red count (e.g. pending vendors) when there is one
   function navLink(n, page, me) {
     var a = el('a', { href: ROOT + 'admin/' + n.href, 'aria-current': n.key === page ? 'page' : null },
       A.icon(n.icon), el('span', { text: n.label }));
@@ -106,6 +108,7 @@
     return a;
   }
 
+  // Draw the admin header and the phone menu strip
   function header(page, me) {
     var h = el('header', { class: 'site-header a-header' },
       el('div', { class: 'bar' },
@@ -126,6 +129,7 @@
     if (cur) cur.parentNode.scrollLeft = cur.offsetLeft - 12;
   }
 
+  // POST /auth/logout, then go to the login page
   function logout() {
     API.post('/auth/logout', {}, { silent: true, noRedirect: true }).catch(function () {}).then(function () {
       location.href = API.config.loginUrl;
@@ -137,7 +141,7 @@
   A.boot = function (page, run) {
     var app = document.getElementById('app');
     UI.loading(app);
-    API.get('/admin/me', null, { silent: true, noRedirect: true }).then(function (me) {
+    API.get('/admin/me', null, { silent: true, noRedirect: true }).then(function (me) {   // the server checks the admin role; this page only reacts to its answer
       A.me = me;
       var meta = document.querySelector('meta[name="csrf-token"]');
       if (!meta) { meta = el('meta', { name: 'csrf-token' }); document.head.appendChild(meta); }
@@ -146,12 +150,12 @@
       A.clear(app);
       return run(app, me);
     }, function (err) {
-      if (err.status === 401) {
+      if (err.status === 401) {   // not logged in
         location.href = API.config.loginUrl + '?next=' + encodeURIComponent(location.pathname + location.search);
         return;
       }
       header(page, null);
-      if (err.status === 403) {
+      if (err.status === 403) {   // logged in but not an admin
         UI.empty(app, 'Admin access only', 'This area is for campus platform admins. Your account does not have admin rights.',
           { href: ROOT + 'shop/index.html', label: 'Go to the shop' });
       } else {
@@ -221,6 +225,7 @@
   };
 
   // ---- 10. Pop-up boxes ----
+  // Show a pop-up; Escape or clicking outside closes it, then focus goes back where it was (accessibility)
   function openModal(box) {
     var last = document.activeElement;
     var back = el('div', { class: 'modal-backdrop' }, box);
@@ -236,7 +241,7 @@
 
   // A.confirm({title, text, ok:'Approve', danger:true}) -> Promise<true|false>
   A.confirm = function (o) {
-    return new Promise(function (resolve) {
+    return new Promise(function (resolve) {   // resolves true (OK) or false (Cancel)
       var close;
       var okBtn = el('button', { class: 'btn ' + (o.danger ? 'danger' : 'primary'), type: 'button', text: o.ok || 'Yes',
         on: { click: function () { close(); resolve(true); } } });
@@ -280,7 +285,7 @@
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       UI.fieldErrors(form, null);
-      UI.run(okBtn, function () { return o.save(API.formToJson(form)); }, 'Saving…').then(function () {
+      UI.run(okBtn, function () { return o.save(API.formToJson(form)); }, 'Saving…').then(function () {   // save() sends the form; field errors from the server appear under the boxes
         close();
       }, function (err) {
         if (err && err.fields) UI.fieldErrors(form, err.fields);

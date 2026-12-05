@@ -54,7 +54,7 @@
 }
 
 .provider-profiles {
-    display: flex;
+    display: flex;   /* flexbox: lines children up in a row (or column) */
     flex-wrap: wrap;
     justify-content: center;
     gap: 15px;
@@ -101,7 +101,7 @@
     font-size: 13px;
     font-weight: 500;
     border-radius: 8px;
-    transition: background 0.2s, color 0.2s;
+    transition: background 0.2s, color 0.2s;   /* smooth change instead of a jump */
 }
 
 .provider-navigation a:hover {
@@ -147,7 +147,7 @@
    ========================================== */
 
 .statistics-grid {
-    display: grid;
+    display: grid;   /* grid layout: places children in rows and columns */
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
 }
@@ -854,6 +854,7 @@
 .provider-container a:focus-visible,
 .provider-container select:focus-visible,
 .provider-container input:focus-visible,
+/* accessibility: clear outline when moving around with the keyboard */
 .provider-container textarea:focus-visible {
     outline: 2px solid var(--red);
     outline-offset: 3px;
@@ -878,6 +879,7 @@
    TABLET RESPONSIVENESS
    ========================================== */
 
+/* responsive: the rules inside only apply on screens 950px wide or less (smaller screens) */
 @media (max-width: 950px) {
 
     .provider-container {
@@ -907,6 +909,7 @@
    MOBILE RESPONSIVENESS
    ========================================== */
 
+/* responsive: the rules inside only apply on screens 600px wide or less (smaller screens) */
 @media (max-width: 600px) {
 
     .provider-page {
@@ -1005,6 +1008,7 @@
    REDUCED MOTION ACCESSIBILITY
    ========================================== */
 
+/* accessibility: less movement for people who turned off animations */
 @media (prefers-reduced-motion: reduce) {
 
     .provider-container *,
@@ -1116,7 +1120,7 @@
 }
 
 .provider-header h1 {
-    font-size: clamp(25px, 4vw, 36px);
+    font-size: clamp(25px, 4vw, 36px);   /* clamp(min, preferred, max): grows with the screen but stays between min and max */
     font-weight: 700;
     letter-spacing: -1px;
 }
@@ -1615,6 +1619,7 @@
    TABLET RESPONSIVENESS
    ========================================== */
 
+/* responsive: the rules inside only apply on screens 950px wide or less (smaller screens) */
 @media (max-width: 950px) {
 
     .provider-container {
@@ -1638,6 +1643,7 @@
    MOBILE RESPONSIVENESS
    ========================================== */
 
+/* responsive: the rules inside only apply on screens 600px wide or less (smaller screens) */
 @media (max-width: 600px) {
 
     .provider-page {
@@ -1742,6 +1748,7 @@
     }
 }
 
+/* responsive: the rules inside only apply on screens 360px wide or less (smaller screens) */
 @media (max-width: 360px) {
 
     .statistics-grid {
@@ -1761,6 +1768,7 @@
    REDUCED MOTION ACCESSIBILITY
    ========================================== */
 
+/* accessibility: less movement for people who turned off animations */
 @media (prefers-reduced-motion: reduce) {
 
     .provider-container *,
@@ -1795,6 +1803,7 @@
     color: #ffffff;
 }
 
+/* :disabled = greyed out while publishing or when nothing is selected */
 .provider-container #publishAvailability:disabled {
     background: #e5e5e5;
     color: #777777;

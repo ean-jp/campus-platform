@@ -14,12 +14,14 @@
     vendor_approved: 'shield', vendor_request: 'store'
   };
 
+  // Update the "3 unread" text and the red number on the bell
   function setUnread(n) {
     unreadText.textContent = n ? n + ' unread' : 'You are all caught up';
     readAllBtn.disabled = !n;
     document.querySelectorAll('.v-iconbtn .v-dot-count').forEach(function (d) { d.textContent = n; d.hidden = !n; });
   }
 
+  // One notification row; unread ones are highlighted
   function row(n) {
     var li = el('li', { className: 'v-notif' + (n.is_read ? '' : ' unread') }, [
       el('span', { className: 'v-rowi-icon' + (n.is_read ? '' : ' red') }, [icon(ICON[n.type] || 'bell')]),
@@ -32,7 +34,7 @@
       var a = el('a', { className: 'v-btn v-btn-outline v-btn-sm', href: V.root + n.link, text: 'View' });
       a.addEventListener('click', function (e) {
         if (n.is_read) return;            // already read: just follow the link
-        e.preventDefault();
+        e.preventDefault();   // stop the link, mark it read first, then go
         API.patch('/notifications/' + n.id + '/read', {}, { silent: true })
           .catch(function () { /* still go to the page */ })
           .then(function () { location.href = a.href; });
@@ -45,6 +47,7 @@
     return li;
   }
 
+  // Get my notifications (newest first) and draw the list
   function load() {
     return API.get('/notifications', null, { full: true }).then(function (res) {
       setUnread(res.meta.unread_count);
@@ -57,7 +60,7 @@
     });
   }
 
-  readAllBtn.addEventListener('click', function () {
+  readAllBtn.addEventListener('click', function () {   // 'Mark all as read'
     UI.run(readAllBtn, function () { return API.post('/notifications/read-all', {}); }, 'Saving…').then(load);
   });
 

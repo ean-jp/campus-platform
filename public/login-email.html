@@ -2,13 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- viewport: makes the page fit phone screens (responsive design) -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Log in · Campus Platform</title>
     <link rel="icon" href="assets/images/ashesi-logo.png">
+  <!-- web fonts from Google Fonts -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap">
+  <!-- styles.css = the shared design kit (colours, buttons, forms) used by every page -->
   <link rel="stylesheet" href="assets/css/styles.css">
   <link rel="stylesheet" href="assets/css/auth.css">
 </head>
+<!-- data-page tells auth.js which page this is, so one script can run several pages -->
 <body data-page="login">
 
   <header class="site-header">
@@ -25,7 +29,9 @@
       <h1 id="title">Welcome back</h1>
       <p class="muted">Log in with the email you signed up with. Ashesi emails get the marketplace and Campus Resources; other emails get the marketplace.</p>
 
+      <!-- novalidate turns off the browser pop-ups; our JavaScript shows messages, and the SERVER checks everything again -->
       <form id="login-form" novalidate>
+        <!-- CSRF token: filled in by JavaScript and sent with the form, so other websites cannot submit it -->
         <input type="hidden" name="csrf_token" value="">
 
         <div class="field">
@@ -36,6 +42,7 @@
 
         <div class="field">
           <label for="password">Password</label>
+          <!-- type="password" hides what is typed; autocomplete lets password managers fill it -->
           <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
           <span class="error" aria-live="polite"></span>
         </div>
@@ -52,6 +59,7 @@
     </section>
   </main>
 
+  <!-- scripts load at the end so the HTML is ready first; ui.js and api.js (helpers) must come before the page's own script -->
   <script src="assets/js/ui.js"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/auth.js"></script>

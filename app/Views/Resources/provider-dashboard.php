@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+// VIEW for the provider dashboard. ProviderController::dashboardPage() checks the user is a provider, loads the data, then includes this file.
+// Escape any value before printing it inside HTML (stops XSS).
 function pdEscape($value): string
 {
     return htmlspecialchars(
@@ -11,29 +13,35 @@ function pdEscape($value): string
     );
 }
 
+// '2026-12-05' -> 'Saturday, 05 December 2026'
 function pdDate(string $date): string
 {
     return date('l, d F Y', strtotime($date));
 }
 
+// '14:30:00' -> '2:30 PM'
 function pdTime(string $time): string
 {
     return date('g:i A', strtotime($time));
 }
 
+// 'no_show' -> 'No Show'
 function pdStatus(string $status): string
 {
     return ucwords(str_replace('_', ' ', $status));
 }
 
+// the services this provider works for (no blanks, no repeats)
 $serviceNames = array_values(array_unique(array_filter(
     array_column($profiles ?? [], 'service_name')
 )));
 
+// one service -> e.g. "Counselling Dashboard", otherwise "Provider Dashboard"
 $dashboardTitle = count($serviceNames) === 1
     ? $serviceNames[0] . ' Dashboard'
     : 'Provider Dashboard';
 
+// key in $statistics => label on the tile
 $statCards = [
     'total_bookings' => 'Total Bookings',
     'upcoming_bookings' => 'Upcoming',
@@ -43,6 +51,7 @@ $statCards = [
     'pending_review' => 'Pending Review'
 ];
 
+// the lists drawn on the page, each with its own empty message
 $appointmentSections = [
     [
         'title' => 'Upcoming Appointments',
@@ -76,6 +85,7 @@ $appointmentSections = [
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
 
+    <!-- CSRF token for provider-dashboard.js: sent back with every button click (complete, no-show, notes, slots) -->
     <meta name="csrf-token"
           content="<?= pdEscape($csrfToken) ?>">
 
@@ -189,6 +199,7 @@ $appointmentSections = [
 
         <div class="statistics-grid">
 
+            <!-- one tile per number; (int) makes sure only a number is printed -->
             <?php foreach ($statCards as $key => $label): ?>
 
                 <article class="statistic-card">
@@ -234,6 +245,7 @@ $appointmentSections = [
 
                 <div class="appointment-grid">
 
+                    <!-- one card per appointment; every value printed through pdEscape() -->
                     <?php foreach ($section['appointments'] as $appointment): ?>
 
                         <article class="appointment-card">
@@ -298,6 +310,7 @@ $appointmentSections = [
                                     Private Provider Notes
                                 </label>
 
+                                <!-- private notes: only this provider ever sees them -->
                                 <textarea
                                     id="notes-<?= (int) $appointment['booking_id'] ?>"
                                     maxlength="10000"
@@ -368,6 +381,7 @@ $appointmentSections = [
 
         </p>
 
+        <!-- form to publish a month of free slots (handled by provider-dashboard.js, sent as JSON) -->
         <form id="monthlyAvailabilityForm">
 
             <div class="provider-form-field">

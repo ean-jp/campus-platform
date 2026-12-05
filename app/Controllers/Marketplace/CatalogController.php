@@ -19,7 +19,7 @@ final class CatalogController
     public static function categories(): void
     {
         $rows = Database::connection()
-            ->query('SELECT id, name, slug FROM categories WHERE is_active = 1 ORDER BY sort_order, name')
+            ->query('SELECT id, name, slug FROM categories WHERE is_active = 1 ORDER BY sort_order, name')   // query() (not prepare) is fine here: there is no user input in this SQL
             ->fetchAll();
         Response::success($rows);
     }
@@ -32,19 +32,19 @@ final class CatalogController
     public static function items(): void
     {
         $db = Database::connection();
-        $q  = $_GET;
+        $q  = $_GET;   // the ?key=value parts of the URL
 
-        $where  = ["i.status = 'active'", "v.status = 'approved'", 'c.is_active = 1'];
-        $params = [];
+        $where  = ["i.status = 'active'", "v.status = 'approved'", 'c.is_active = 1'];   // always applied: buyers only ever see active products from approved shops
+        $params = [];   // named placeholder values, e.g. :minp => 10
 
-        if (($term = Input::text($q, 'q', null, 80)) !== null) {
+        if (($term = Input::text($q, 'q', null, 80)) !== null) {   // search box: match product name, description or shop name
             // PDO with real prepared statements cannot reuse one :name, so each LIKE gets its own
             $where[] = '(i.name LIKE :q1 ESCAPE \'\\\\\' OR i.description LIKE :q2 ESCAPE \'\\\\\' OR v.shop_name LIKE :q3 ESCAPE \'\\\\\')';
-            $like = '%' . Support::likeEscape($term) . '%';
+            $like = '%' . Support::likeEscape($term) . '%';   // %term% = 'contains term'
             $params['q1'] = $params['q2'] = $params['q3'] = $like;
         }
         if (isset($q['category']) && $q['category'] !== '') {
-            if (ctype_digit((string)$q['category'])) {
+            if (ctype_digit((string)$q['category'])) {   // category given as an id (5) or as a slug ('food-meals')
                 $where[] = 'i.category_id = :cat';
                 $params['cat'] = (int)$q['category'];
             } else {
@@ -56,7 +56,7 @@ final class CatalogController
             $where[] = 'i.vendor_id = :vendor';
             $params['vendor'] = $vendor;
         }
-        if (($min = Input::money($q, 'min_price')) !== null) {
+        if (($min = Input::money($q, 'min_price')) !== null) {   // price filters
             $where[] = 'i.price >= :minp';
             $params['minp'] = $min;
         }
@@ -65,7 +65,7 @@ final class CatalogController
             $params['maxp'] = $max;
         }
 
-        $order = match ($q['sort'] ?? 'newest') {
+        $order = match ($q['sort'] ?? 'newest') {   // whitelist: the sort text becomes one of these FIXED SQL pieces (ORDER BY can't use ? placeholders)
             'price_asc'  => 'i.price ASC, i.id ASC',
             'price_desc' => 'i.price DESC, i.id ASC',
             'name'       => 'i.name ASC, i.id ASC',
@@ -73,16 +73,18 @@ final class CatalogController
             default      => Response::error("'sort' must be newest, price_asc, price_desc or name", 422),
         };
 
-        [$page, $perPage, $offset] = Input::paging($q);
+        [$page, $perPage, $offset] = Input::paging($q);   // which page of results
         $from = ' FROM items i
                   JOIN vendors v    ON v.id = i.vendor_id
                   JOIN categories c ON c.id = i.category_id
                   WHERE ' . implode(' AND ', $where);
 
+        // how many results in total (for 'Page 1 of 4')
         $count = $db->prepare('SELECT COUNT(*)' . $from);
         $count->execute($params);
         $total = (int)$count->fetchColumn();
 
+        // the products for this page, with the first photo and the star rating (sub-queries)
         $sql = 'SELECT i.id, i.name, i.description, i.price, i.stock, i.created_at,
                        c.id AS category_id, c.name AS category_name, c.slug AS category_slug,
                        v.id AS vendor_id, v.shop_name, v.opens_at, v.closes_at,
@@ -94,12 +96,12 @@ final class CatalogController
         foreach ($params as $k => $v) {
             $stmt->bindValue(':' . $k, $v);
         }
-        $stmt->bindValue(':lim', $perPage, \PDO::PARAM_INT);
+        $stmt->bindValue(':lim', $perPage, \PDO::PARAM_INT);   // LIMIT must be bound as a number, not text
         $stmt->bindValue(':off', $offset, \PDO::PARAM_INT);
         $stmt->execute();
 
-        $items = array_map([self::class, 'itemCard'], $stmt->fetchAll());
-        Response::success($items, 200, [
+        $items = array_map([self::class, 'itemCard'], $stmt->fetchAll());   // database rows -> the JSON shape the pages use
+        Response::success($items, 200, [   // 'meta' carries the paging info
             'page' => $page, 'per_page' => $perPage, 'total' => $total,
             'total_pages' => (int)ceil($total / $perPage),
         ]);
@@ -119,6 +121,7 @@ final class CatalogController
              JOIN categories c ON c.id = i.category_id
              WHERE i.id = ? AND i.status = 'active' AND v.status = 'approved'"
         );
+        // hidden/removed products or suspended shops are not found -> 404
         $stmt->execute([(int)$p['id']]);
         $row = $stmt->fetch();
         if (!$row) {
@@ -128,6 +131,7 @@ final class CatalogController
         $imgs = $db->prepare('SELECT id, file_path, alt_text FROM item_images WHERE item_id = ? ORDER BY sort_order, id');
         $imgs->execute([$row['id']]);
 
+        // latest 10 reviews; privacy: only the reviewer's FIRST name (SUBSTRING_INDEX up to the first space)
         $rev = $db->prepare(
             'SELECT r.rating, r.comment, r.created_at, SUBSTRING_INDEX(u.full_name, \' \', 1) AS reviewer
              FROM reviews r JOIN users u ON u.id = r.user_id
@@ -149,7 +153,7 @@ final class CatalogController
             'rating' => (int)$r['rating'], 'comment' => $r['comment'], 'reviewer' => $r['reviewer'], 'created_at' => $r['created_at'],
         ], $reviews);
 
-        $canReview = false;
+        $canReview = false;   // may this visitor leave a review? (bought it, order completed, not reviewed yet)
         $user = CurrentUser::get();
         if ($user !== null) {
             $chk = $db->prepare(
@@ -170,6 +174,7 @@ final class CatalogController
     /** GET /api/v1/vendors: approved shops, for the "vendor" filter and a shop directory. */
     public static function vendors(): void
     {
+        // only approved shops are listed
         $rows = Database::connection()->query(
             "SELECT v.id, v.shop_name, v.description, v.logo_path, v.opens_at, v.closes_at,
                     (SELECT COUNT(*) FROM items i WHERE i.vendor_id = v.id AND i.status = 'active') AS item_count
@@ -204,7 +209,7 @@ final class CatalogController
              WHERE i.vendor_id = :vid2 AND i.status = 'active' AND c.is_active = 1
              ORDER BY c.sort_order, i.name"
         );
-        $items->execute(['vid' => $v['id'], 'shop' => $v['shop_name'], 'op' => $v['opens_at'], 'cl' => $v['closes_at'], 'vid2' => $v['id']]);
+        $items->execute(['vid' => $v['id'], 'shop' => $v['shop_name'], 'op' => $v['opens_at'], 'cl' => $v['closes_at'], 'vid2' => $v['id']]);   // named placeholders (:vid, :shop, ...) filled from this array
 
         Response::success([
             'id'          => (int)$v['id'],
@@ -228,11 +233,11 @@ final class CatalogController
             'description' => $r['description'],
             'price'       => (float)$r['price'],
             'stock'       => (int)$r['stock'],
-            'in_stock'    => (int)$r['stock'] > 0,
+            'in_stock'    => (int)$r['stock'] > 0,   // true/false for the 'Sold out' badge
             'image'       => $r['image'] ?? null,
             'category'    => ['id' => (int)$r['category_id'], 'name' => $r['category_name'], 'slug' => $r['category_slug']],
             'vendor'      => ['id' => (int)$r['vendor_id'], 'shop_name' => $r['shop_name'],
-                              'is_open' => Support::isOpen($r['opens_at'], $r['closes_at'])],
+                              'is_open' => Support::isOpen($r['opens_at'], $r['closes_at'])],   // 'Open now' / 'Closed' badge, worked out from opening hours
             'rating'      => ['avg' => $r['rating_avg'] !== null ? (float)$r['rating_avg'] : null, 'count' => (int)$r['rating_count']],
             'created_at'  => $r['created_at'],
         ];

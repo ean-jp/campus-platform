@@ -28,7 +28,7 @@
   var ROOT = API.config.base.replace(/api\/v1$/, '');     // site root, e.g. /campus-platform/public/
   var OPTS = { silent: true, noRedirect: true };          // we show errors ourselves; a 401 here is normal
 
-  var page = document.body.getAttribute('data-page');
+  var page = document.body.getAttribute('data-page');   // which page we are on: login, signup, verify or forgot
   var form = document.querySelector('form');
   function field(name) { return form.elements[name]; }   // form.elements['x'] works in every browser
 
@@ -45,10 +45,11 @@
   // Where to go after logging in: ?next=/some/path (same site only) or the homepage.
   function nextUrl() {
     var n = new URLSearchParams(location.search).get('next');
-    if (n && /^\/(?![\/\\])/.test(n)) return n;           // must start with a single "/"
+    if (n && /^\/(?![\/\\])/.test(n)) return n;           // must start with a single "/"   // stops an 'open redirect' to another site like //evil.com
     return ROOT + 'shop/index.html';
   }
 
+  // Ask the server for a CSRF token and put it in the hidden csrf_token input (api.js sends it on every POST)
   function refreshCsrf() {
     return fetch(API.config.base + '/auth/csrf', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
       .then(function (r) { return r.json(); })
@@ -69,6 +70,7 @@
     });
   }
 
+  // Show the server's error: red text under the boxes + a pop-up message
   function fail(err) {
     if (err && err.fields) UI.fieldErrors(form, err.fields);
     UI.error((err && err.message) || 'Something went wrong. Please try again.');
@@ -81,7 +83,7 @@
   function roleNextUrl(user) {
     var n = new URLSearchParams(location.search).get('next');
     if (n && /^\/(?![\/\\])/.test(n)) return n;
-    if (user && user.role === 'admin') return ROOT + 'admin/index.html';
+    if (user && user.role === 'admin') return ROOT + 'admin/index.html';   // role comes from the SERVER's reply; the server still checks it on every request
     if (user && user.role === 'vendor') return ROOT + 'vendor/index.html';
     if (user && user.role === 'provider') return ROOT + 'resources/provider/dashboard';
     return nextUrl();
@@ -95,17 +97,18 @@
   }
 
   // ------------------------------------------------------------------ login
+  // LOGIN PAGE
   function initLogin() {
     redirectIfLoggedIn();
     var btn = form.querySelector('button[type="submit"]');
 
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
+    form.addEventListener('submit', function (e) {   // runs when the form is sent
+      e.preventDefault();   // stop the normal page reload; we send the data with fetch() instead
       var email = field('email').value.trim().toLowerCase();
       var password = field('password').value;
 
       var errs = {};
-      if (!/^\S+@\S+\.\S+$/.test(email)) errs.email = 'Enter your email address.';
+      if (!/^\S+@\S+\.\S+$/.test(email)) errs.email = 'Enter your email address.';   // quick check in the browser (the server checks again)
       if (!password) errs.password = 'Enter your password.';
       UI.fieldErrors(form, errs);
       if (Object.keys(errs).length) return;
@@ -119,7 +122,7 @@
       }, 'Logging in…').then(function (res) {
         location.href = roleNextUrl(res && res.data && res.data.user);
       }, function (err) {
-        if (err && err.code === 'EMAIL_NOT_VERIFIED') {
+        if (err && err.code === 'EMAIL_NOT_VERIFIED') {   // signed up but never typed the code: send them to the verify page
           store.set('pendingEmail', email);
           UI.warn('Please verify your email first. We are sending you a new code.');
           go('verify.html?email=' + encodeURIComponent(email) + '&resend=1');
@@ -131,6 +134,7 @@
   }
 
   // ----------------------------------------------------------------- signup
+  // SIGN-UP PAGE
   function initSignup() {
     redirectIfLoggedIn();
     var btn = form.querySelector('button[type="submit"]');
@@ -148,7 +152,7 @@
       if (!/^\S+@\S+\.\S+$/.test(email)) errs.email = 'Enter a valid email address.';
       if (phone && !/^\+?[0-9 ]{9,15}$/.test(phone)) errs.phone = 'Enter a valid phone number.';
       if (password.length < 8 || password.length > 72) errs.password = 'Use a password of 8 to 72 characters.';
-      if (field('password2').value !== password) errs.password2 = 'The passwords do not match.';
+      if (field('password2').value !== password) errs.password2 = 'The passwords do not match.';   // only the browser checks this (the server gets one password)
       UI.fieldErrors(form, errs);
       if (Object.keys(errs).length) return;
 
@@ -159,12 +163,13 @@
       }, 'Creating account…').then(function (data) {
         store.set('pendingEmail', email);
         store.set('resendUntil', String(Date.now() + ((data && data.resend_in) || 60) * 1000));
-        go('verify.html?email=' + encodeURIComponent(email));
+        go('verify.html?email=' + encodeURIComponent(email));   // next: type the 6-digit code from the email
       }, fail);
     });
   }
 
   // ----------------------------------------------------------------- verify
+  // VERIFY-EMAIL PAGE (type the 6-digit code)
   function initVerify() {
     var params = new URLSearchParams(location.search);
     var email = (params.get('email') || store.get('pendingEmail') || '').trim().toLowerCase();
@@ -179,7 +184,7 @@
 
     codeInput.focus();
     codeInput.addEventListener('input', function () {
-      codeInput.value = codeInput.value.replace(/\D/g, '').slice(0, 6);
+      codeInput.value = codeInput.value.replace(/\D/g, '').slice(0, 6);   // keep digits only, max 6
     });
 
     // "Send a new code (42s)": the server allows one new code per minute
@@ -199,7 +204,7 @@
         resendBtn.textContent = 'Send a new code (' + left + 's)';
       }
       tick();
-      timer = setInterval(tick, 500);
+      timer = setInterval(tick, 500);   // update the countdown twice a second
     }
 
     function resend() {
@@ -238,7 +243,7 @@
       UI.run(btn, function () {
         return call(function () { return API.post('/auth/verify', { email: email, code: code }, OPTS); });
       }, 'Checking…').then(function () {
-        store.del('pendingEmail');
+        store.del('pendingEmail');   // verified: clean up
         store.del('resendUntil');
         location.href = nextUrl();          // the server has logged the user in
       }, function (err) {
@@ -251,6 +256,7 @@
   // ----------------------------------------------------------------- forgot
   // Step 1: email -> we send a code. Step 2: code + new password -> password changed.
   // This page has TWO forms, so it does not use the shared `form`.
+  // FORGOT-PASSWORD PAGE: step 1 email, step 2 code + new password
   function initForgot() {
     var emailForm = document.getElementById('forgot-form');
     var resetForm = document.getElementById('reset-form');
@@ -269,7 +275,7 @@
     }
 
     function show(step) {
-      stepEmail.hidden = step !== 'email';
+      stepEmail.hidden = step !== 'email';   // show one step, hide the other
       stepReset.hidden = step !== 'reset';
     }
 
@@ -359,6 +365,7 @@
   }
 
   // ------------------------------------------------------------------ start
+  // START: run the code for this page only
   if (page === 'forgot') { initForgot(); return; }
   if (!form) return;
   if (page === 'login') initLogin();

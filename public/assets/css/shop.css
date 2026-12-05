@@ -1,9 +1,11 @@
 /* shop.css: styles for the buyer pages in public/shop/ (Person 3). Builds on styles.css. */
 
 .shop-hero { margin: -40px -32px 0; }
+/* responsive: the rules inside only apply on screens 760px wide or less (smaller screens) */
 @media (max-width: 760px) { .shop-hero { margin: -24px -16px 0; } }
 
 .shop-split { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: start; }
+/* responsive: the rules inside only apply on screens 900px wide or less (smaller screens) */
 @media (max-width: 900px) { .shop-split { grid-template-columns: 1fr; gap: 28px; } }
 
 /* product page */
@@ -34,8 +36,10 @@
 
 /* cart + checkout */
 .shop-layout { display: grid; grid-template-columns: 1fr 380px; gap: 32px; align-items: start; }
+/* responsive: the rules inside only apply on screens 980px wide or less (smaller screens) */
 @media (max-width: 980px) { .shop-layout { grid-template-columns: 1fr; } }
 .shop-summary { position: sticky; top: calc(var(--nav-h) + 20px); }
+/* responsive: the rules inside only apply on screens 980px wide or less (smaller screens) */
 @media (max-width: 980px) { .shop-summary { position: static; } }
 .shop-sumrow { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-weight: 600; }
 .shop-sumrow.total { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 16px; font-size: 20px; font-weight: 800; }
@@ -47,6 +51,7 @@
 .shop-line .name { font-weight: 700; }
 .shop-line .sub { color: var(--mut); font-size: 13px; }
 .shop-line .right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+/* responsive: the rules inside only apply on screens 560px wide or less (smaller screens) */
 @media (max-width: 560px) { .shop-line { grid-template-columns: 56px 1fr; } .shop-line img { width: 56px; height: 56px; } .shop-line .right { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; align-items: center; } }
 .shop-spot[hidden] { display: none; }
 

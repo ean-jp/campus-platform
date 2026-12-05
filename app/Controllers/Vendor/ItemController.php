@@ -19,31 +19,32 @@ namespace App\Controllers\Vendor;
  */
 final class ItemController extends VendorBase
 {
-    public const MAX_IMAGES = 4;
+    public const MAX_IMAGES = 4;   // most photos per product
     public const MAX_IMAGE_BYTES = 2 * 1024 * 1024;   // 2 MB
     private const IMAGE_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-    private const CONDITIONS = ['new', 'like_new', 'good', 'fair'];
+    private const CONDITIONS = ['new', 'like_new', 'good', 'fair'];   // allowed values for 'condition' (whitelist)
     private const LOW_STOCK = 5;
 
     // ================================================================ list
 
+    // GET /vendor/items: my products, with search and filter tabs.
     public function index(): void
     {
-        $vendor = $this->vendor();
-        $where = ['i.vendor_id = ?', "i.status <> 'deleted'"];
+        $vendor = $this->vendor();   // approved vendors only; gives us THIS vendor's shop id
+        $where = ['i.vendor_id = ?', "i.status <> 'deleted'"];   // always limited to my own shop
         $args = [$vendor['id']];
 
         $q = self::str($_GET['q'] ?? '');
         if ($q !== '') {
             $where[] = 'i.name LIKE ?';
-            $args[] = '%' . addcslashes(mb_substr($q, 0, 80), '%_\\') . '%';
+            $args[] = '%' . addcslashes(mb_substr($q, 0, 80), '%_\\') . '%';   // search: escape LIKE wildcards, max 80 characters
         }
         $cat = $_GET['category_id'] ?? '';
         if (ctype_digit((string) $cat)) {
             $where[] = 'i.category_id = ?';
             $args[] = (int) $cat;
         }
-        $statusSql = [
+        $statusSql = [   // each tab maps to a FIXED piece of SQL; the user's text is only used as a key
             'active'   => "i.status = 'active' AND i.stock > 0",
             'sold_out' => "i.status = 'active' AND i.stock = 0",
             'hidden'   => "i.status = 'hidden'",
@@ -66,7 +67,7 @@ final class ItemController extends VendorBase
                FROM items WHERE vendor_id = ? AND status <> 'deleted'"
         );
         $c->execute([$vendor['id']]);
-        $counts = array_map('intval', $c->fetch());
+        $counts = array_map('intval', $c->fetch());   // turn every count into a whole number
 
         $this->ok(array_map([$this, 'shape'], $rows), 200, ['counts' => [
             'all' => $counts['all_items'], 'active' => $counts['active'], 'sold_out' => $counts['sold_out'],
@@ -74,6 +75,7 @@ final class ItemController extends VendorBase
         ]]);
     }
 
+    // GET /vendor/items/{id}: one of MY products (404 if it is someone else's).
     public function show(array $p): void
     {
         $vendor = $this->vendor();
@@ -82,16 +84,18 @@ final class ItemController extends VendorBase
 
     // ================================================================ add / change
 
+    // POST /vendor/items: add a product.
     public function store(): void
     {
         $vendor = $this->vendor();
-        $this->requireCsrf();
-        $data = $this->validate($this->input(), true);
+        $this->requireCsrf();   // changes need the CSRF token
+        $data = $this->validate($this->input(), true);   // server-side checks of every field; true = all required
 
         $stmt = $this->db->prepare(
             'INSERT INTO items (vendor_id, category_id, name, description, price, stock, item_condition, allow_pickup, allow_delivery, status)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
+        // vendor_id comes from the session (via vendor()), never from the form
         $stmt->execute([
             $vendor['id'], $data['category_id'], $data['name'], $data['description'], $data['price'], $data['stock'],
             $data['item_condition'], (int) $data['allow_pickup'], (int) $data['allow_delivery'], $data['status'],
@@ -100,12 +104,13 @@ final class ItemController extends VendorBase
         $this->ok($this->shape($this->mine($id, (int) $vendor['id']), true), 201);
     }
 
+    // PATCH /vendor/items/{id}: change some fields of MY product.
     public function update(array $p): void
     {
         $vendor = $this->vendor();
         $this->requireCsrf();
-        $item = $this->mine($this->idParam($p), (int) $vendor['id']);
-        if ($item['status'] === 'removed') {
+        $item = $this->mine($this->idParam($p), (int) $vendor['id']);   // load it only if it belongs to me, else 404
+        if ($item['status'] === 'removed') {   // the admin took it down after a report: the vendor can't bring it back
             $this->fail(403, 'REMOVED_BY_ADMIN', 'The admin removed this product, so it cannot be changed.');
         }
         $data = $this->validate($this->input(), false);   // PATCH: only the fields that were sent
@@ -125,25 +130,26 @@ final class ItemController extends VendorBase
         }
         $args[] = $item['id'];
         $args[] = $vendor['id'];
-        $this->db->prepare('UPDATE items SET ' . implode(', ', $set) . ' WHERE id = ? AND vendor_id = ?')->execute($args);
+        $this->db->prepare('UPDATE items SET ' . implode(', ', $set) . ' WHERE id = ? AND vendor_id = ?')->execute($args);   // 'AND vendor_id = ?' is the ownership check inside the SQL itself
         $this->ok($this->shape($this->mine((int) $item['id'], (int) $vendor['id']), true));
     }
 
+    // DELETE /vendor/items/{id}: delete MY product.
     public function destroy(array $p): void
     {
         $vendor = $this->vendor();
         $this->requireCsrf();
         $item = $this->mine($this->idParam($p), (int) $vendor['id']);
 
-        $used = $this->db->prepare('SELECT COUNT(*) FROM order_items WHERE item_id = ?');
+        $used = $this->db->prepare('SELECT COUNT(*) FROM order_items WHERE item_id = ?');   // has anyone ever ordered it?
         $used->execute([$item['id']]);
 
         if ((int) $used->fetchColumn() > 0) {
             // Old orders still point at this product, so keep the row but hide it everywhere.
             $this->db->prepare("UPDATE items SET status = 'deleted' WHERE id = ? AND vendor_id = ?")->execute([$item['id'], $vendor['id']]);
-            $this->db->prepare('DELETE FROM cart_items WHERE item_id = ?')->execute([$item['id']]);
+            $this->db->prepare('DELETE FROM cart_items WHERE item_id = ?')->execute([$item['id']]);   // also take it out of everyone's cart
         } else {
-            $files = $this->imagesOf((int) $item['id']);
+            $files = $this->imagesOf((int) $item['id']);   // never ordered: delete for real, including the photo files
             $this->db->prepare('DELETE FROM items WHERE id = ? AND vendor_id = ?')->execute([$item['id'], $vendor['id']]);
             foreach ($files as $img) {
                 $this->deleteFile($img['file_path']);
@@ -154,13 +160,14 @@ final class ItemController extends VendorBase
 
     // ================================================================ photos
 
+    // POST /vendor/items/{id}/images: add photos (multipart form). Only JPG/PNG/WebP, max 2 MB each, max 4 per product.
     public function uploadImages(array $p): void
     {
         $vendor = $this->vendor();
         $this->requireCsrf();
         $item = $this->mine($this->idParam($p), (int) $vendor['id']);
 
-        $files = $this->uploadedFiles('images');
+        $files = $this->uploadedFiles('images');   // the files from <input type=file name=images[] multiple>
         if (!$files) {
             $this->invalid(['images[]' => 'Choose at least one photo.']);
         }
@@ -175,14 +182,14 @@ final class ItemController extends VendorBase
         $checked = [];
         foreach ($files as $f) {
             $label = '"' . mb_substr(basename((string) $f['name']), 0, 60) . '"';
-            if ($f['error'] === UPLOAD_ERR_INI_SIZE || $f['error'] === UPLOAD_ERR_FORM_SIZE || $f['size'] > self::MAX_IMAGE_BYTES) {
+            if ($f['error'] === UPLOAD_ERR_INI_SIZE || $f['error'] === UPLOAD_ERR_FORM_SIZE || $f['size'] > self::MAX_IMAGE_BYTES) {   // too big
                 $this->invalid(['images[]' => "$label is bigger than 2 MB."]);
             }
             if ($f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) {
                 $this->invalid(['images[]' => "$label could not be uploaded. Please try again."]);
             }
             $mime = $finfo->file($f['tmp_name']);                   // real type from the file's bytes, not its name
-            if (!isset(self::IMAGE_TYPES[$mime]) || @getimagesize($f['tmp_name']) === false) {
+            if (!isset(self::IMAGE_TYPES[$mime]) || @getimagesize($f['tmp_name']) === false) {   // not a real image (e.g. a .php file renamed to .jpg)
                 $this->invalid(['images[]' => "$label is not a JPG, PNG or WebP photo."]);
             }
             $checked[] = ['tmp' => $f['tmp_name'], 'ext' => self::IMAGE_TYPES[$mime]];
@@ -196,12 +203,13 @@ final class ItemController extends VendorBase
             if (!move_uploaded_file($c['tmp'], $dir . '/' . $name)) {
                 $this->fail(500, 'UPLOAD_FAILED', 'The photo could not be saved. Please try again.');
             }
-            @chmod($dir . '/' . $name, 0644);
-            $stmt->execute([$item['id'], 'uploads/items/' . $name, mb_substr($item['name'], 0, 150), $order++]);
+            @chmod($dir . '/' . $name, 0644);   // readable, but never executable
+            $stmt->execute([$item['id'], 'uploads/items/' . $name, mb_substr($item['name'], 0, 150), $order++]);   // save the path in item_images; alt text = product name (for screen readers)
         }
         $this->ok($this->shape($this->mine((int) $item['id'], (int) $vendor['id']), true), 201);
     }
 
+    // DELETE /vendor/items/{id}/images/{imageId}: remove one photo of MY product.
     public function deleteImage(array $p): void
     {
         $vendor = $this->vendor();
@@ -209,7 +217,7 @@ final class ItemController extends VendorBase
         $item = $this->mine($this->idParam($p), (int) $vendor['id']);
         $imageId = $this->idParam($p, 'imageId');
 
-        $stmt = $this->db->prepare('SELECT id, file_path FROM item_images WHERE id = ? AND item_id = ?');
+        $stmt = $this->db->prepare('SELECT id, file_path FROM item_images WHERE id = ? AND item_id = ?');   // the photo must belong to this (already owned) product
         $stmt->execute([$imageId, $item['id']]);
         $img = $stmt->fetch();
         if (!$img) {
@@ -230,7 +238,7 @@ final class ItemController extends VendorBase
     {
         $out = [];
         $err = [];
-        $has = fn(string $k) => $creating || array_key_exists($k, $in);
+        $has = fn(string $k) => $creating || array_key_exists($k, $in);   // when adding, check every field; when editing (PATCH), only the ones sent
 
         if ($has('name')) {
             $name = self::str($in['name'] ?? '');
@@ -240,7 +248,7 @@ final class ItemController extends VendorBase
         }
         if ($has('category_id')) {
             $cat = self::str($in['category_id'] ?? '');
-            $stmt = $this->db->prepare('SELECT id FROM categories WHERE id = ? AND is_active = 1');
+            $stmt = $this->db->prepare('SELECT id FROM categories WHERE id = ? AND is_active = 1');   // the category must exist and be switched on
             $stmt->execute([ctype_digit($cat) ? (int) $cat : 0]);
             if (!$stmt->fetch()) $err['category_id'] = 'Choose a category.';
             else $out['category_id'] = (int) $cat;
@@ -253,7 +261,7 @@ final class ItemController extends VendorBase
         }
         if ($has('price')) {
             $price = self::str($in['price'] ?? '');
-            if (!preg_match('/^\d{1,6}(\.\d{1,2})?$/', $price) || (float) $price < 0.5) {
+            if (!preg_match('/^\d{1,6}(\.\d{1,2})?$/', $price) || (float) $price < 0.5) {   // regex: up to 6 digits, optional . and 1-2 decimals; at least 0.50
                 $err['price'] = 'Enter a price of at least GH₵ 0.50 (e.g. 45 or 45.50).';
             } else {
                 $out['price'] = number_format((float) $price, 2, '.', '');
@@ -266,7 +274,7 @@ final class ItemController extends VendorBase
         }
         if ($has('status')) {
             $s = self::str($in['status'] ?? 'active');
-            if (!in_array($s, ['active', 'hidden'], true)) $err['status'] = 'Choose "On sale" or "Hidden".';
+            if (!in_array($s, ['active', 'hidden'], true)) $err['status'] = 'Choose "On sale" or "Hidden".';   // a vendor may only choose these two (not 'removed')
             else $out['status'] = $s;
         }
         if ($has('condition')) {
@@ -294,7 +302,7 @@ final class ItemController extends VendorBase
     /** Load one product that belongs to this vendor, or 404 (also for other vendors' products). */
     private function mine(int $id, int $vendorId): array
     {
-        $rows = $this->select("WHERE i.id = ? AND i.vendor_id = ? AND i.status <> 'deleted'", [$id, $vendorId]);
+        $rows = $this->select("WHERE i.id = ? AND i.vendor_id = ? AND i.status <> 'deleted'", [$id, $vendorId]);   // other vendors' products look exactly like 'not found'
         if (!$rows) {
             $this->fail(404, 'NOT_FOUND', 'That product was not found in your shop.');
         }
@@ -327,7 +335,7 @@ final class ItemController extends VendorBase
     {
         $stock = (int) $r['stock'];
         $display = $r['status'];                       // what the label on the card says
-        if ($r['status'] === 'active' && $stock === 0) $display = 'sold_out';
+        if ($r['status'] === 'active' && $stock === 0) $display = 'sold_out';   // 'Sold out' is not saved; it is worked out from stock = 0
 
         $out = [
             'id'             => (int) $r['id'],
@@ -337,7 +345,7 @@ final class ItemController extends VendorBase
             'description'    => $r['description'] ?? '',
             'price'          => (float) $r['price'],
             'stock'          => $stock,
-            'low_stock'      => $stock > 0 && $stock <= self::LOW_STOCK,
+            'low_stock'      => $stock > 0 && $stock <= self::LOW_STOCK,   // true when 1-5 are left
             'condition'      => $r['item_condition'],
             'allow_pickup'   => (bool) $r['allow_pickup'],
             'allow_delivery' => (bool) $r['allow_delivery'],
@@ -361,7 +369,7 @@ final class ItemController extends VendorBase
         if (!$f || !isset($f['name'])) return [];
         if (!is_array($f['name'])) return $f['error'] === UPLOAD_ERR_NO_FILE ? [] : [$f];
         $list = [];
-        foreach ($f['name'] as $i => $name) {
+        foreach ($f['name'] as $i => $name) {   // PHP gives name[], tmp_name[], size[], error[] as separate lists; join them per file
             if ($f['error'][$i] === UPLOAD_ERR_NO_FILE) continue;
             $list[] = ['name' => $name, 'tmp_name' => $f['tmp_name'][$i], 'size' => $f['size'][$i], 'error' => $f['error'][$i]];
         }
@@ -371,7 +379,7 @@ final class ItemController extends VendorBase
     private static function uploadDir(): string
     {
         $dir = BASE_PATH . '/public/uploads/items';
-        if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+        if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {   // create the folder the first time
             throw new \RuntimeException('Cannot create upload folder');
         }
         return $dir;

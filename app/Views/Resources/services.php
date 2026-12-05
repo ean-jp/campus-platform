@@ -2,6 +2,7 @@
 <!DOCTYPE html>
 <html lang="en">
 
+<!-- VIEW: list of campus services. ResourceController::servicesPage() checks the user is a verified Ashesi account, loads $services, then includes this file. -->
 <head>
 
     <meta charset="UTF-8">
@@ -36,6 +37,7 @@
 
         <!-- HOMEPAGE NAVIGATION -->
 
+        <!-- link back to the main homepage (APP_BASE = the site's folder in the URL) -->
         <nav class="resource-home-navigation"
              aria-label="Homepage navigation">
 
@@ -82,6 +84,7 @@
 
             <div class="service-grid">
 
+                <!-- show a message when there are no services, otherwise one card per service -->
                 <?php if (empty($services)): ?>
 
                     <p class="empty-state">
@@ -98,6 +101,7 @@
                         >
 
                             <h3>
+                                <!-- htmlspecialchars = print text safely (stops XSS) -->
                                 <?= htmlspecialchars(
                                     $service['name'],
                                     ENT_QUOTES,

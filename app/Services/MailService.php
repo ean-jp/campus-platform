@@ -26,6 +26,7 @@ use App\Core\Env;
  */
 final class MailService
 {
+    // Build the email that carries a 6-digit code and send it. $purpose picks the subject line.
     public static function sendCode(string $to, string $name, string $code, string $purpose): bool
     {
         $subjects = [
@@ -38,6 +39,7 @@ final class MailService
 
         $text = "Hi {$name},\n\nYour code is: {$code}\n\n"
               . "It expires in {$minutes} minutes. If you did not ask for it, ignore this email.\n";
+        // htmlspecialchars stops a name like <script> from running inside the email (XSS)
         $html = '<p>Hi ' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . ',</p>'
               . '<p>Your code is: <strong style="font-size:20px;letter-spacing:3px">' . $code . '</strong></p>'
               . "<p>It expires in {$minutes} minutes. If you did not ask for it, ignore this email.</p>";
@@ -50,6 +52,7 @@ final class MailService
             return true;
         }
 
+        // normal case: really send it (Mailer picks smtp / brevo / log from .env)
         return Mailer::send($to, $name, $subject, $html, $text);
     }
 }

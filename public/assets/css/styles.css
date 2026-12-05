@@ -8,6 +8,7 @@
    ========================================================================== */
 
 /* ---------- 1. Tokens ---------- */
+/* CSS variables (custom properties): set once here, used everywhere as var(--name). Change one value to restyle the whole site. */
 :root {
   /* colour */
   --red: #AD3537;
@@ -53,6 +54,7 @@
   box-sizing: border-box;
 }
 
+/* follows the phone/computer dark-mode setting */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
@@ -68,6 +70,7 @@
   }
 }
 /* manual override: the theme cookie sets <html data-theme="dark|light"> */
+/* dark mode: the same variables with darker colours (UI.toggleTheme sets data-theme on <html>) */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --red: #d0494b; --red-hover: #e05a5c; --red-soft: #2c1617;
@@ -82,6 +85,7 @@
 }
 
 /* ---------- 2. Base ---------- */
+/* box-sizing: border-box = width includes padding and border, which makes sizes easier */
 *, *::before, *::after { box-sizing: inherit; }
 html { -webkit-text-size-adjust: 100%; }
 
@@ -97,6 +101,7 @@ h1 { font-size: 44px; letter-spacing: -.035em; line-height: 1.08; }
 h2 { font-size: 30px; letter-spacing: -.03em;  line-height: 1.15; }
 h3 { font-size: 18px; letter-spacing: -.01em;  line-height: 1.3; }
 p  { margin: 0 0 var(--sp-3); }
+/* responsive: the rules inside only apply on screens 760px wide or less (smaller screens) */
 @media (max-width: 760px) { h1 { font-size: 32px; } h2 { font-size: 24px; } }
 
 a { color: var(--red); text-decoration: none; font-weight: 600; }
@@ -106,6 +111,7 @@ a:hover { text-decoration: underline; }
 
 .muted { color: var(--mut); }
 .small { font-size: 13px; }
+/* hidden on screen but still read by screen readers */
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
@@ -116,12 +122,14 @@ a:hover { text-decoration: underline; }
 .link { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--red); }
 .link:hover { text-decoration: none; }
 
+/* accessibility: less movement for people who turned off animations */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
 /* ---------- 3. Layout helpers ---------- */
 .container { width: 100%; max-width: var(--page-max); margin: 0 auto; padding: 40px 32px 72px; }
+/* responsive: the rules inside only apply on screens 760px wide or less (smaller screens) */
 @media (max-width: 760px) { .container { padding: 24px 16px 48px; } }
 /* keep content clear of the fixed bottom nav on phones */
 main.page { padding-bottom: calc(var(--bottom-nav-h) + var(--sp-5) + env(safe-area-inset-bottom, 0px)); }
@@ -135,6 +143,7 @@ main.page { padding-bottom: calc(var(--bottom-nav-h) + var(--sp-5) + env(safe-ar
 .grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
 .grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
 .grid.auto   { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+/* responsive: the rules inside only apply on screens 760px wide or less (smaller screens) */
 @media (max-width: 760px) {
   .grid.cols-3, .grid.cols-4 { grid-template-columns: repeat(2, 1fr); }
   .grid.cols-2 { grid-template-columns: 1fr; }
@@ -151,7 +160,7 @@ main.page { padding-bottom: calc(var(--bottom-nav-h) + var(--sp-5) + env(safe-ar
   height: 48px; padding: 0 22px; border-radius: var(--r-btn);
   font: 700 15px/1 var(--font); white-space: nowrap; cursor: pointer;
   border: 1.5px solid transparent; text-decoration: none;
-  transition: transform .15s, box-shadow .15s, background .15s, border-color .15s;
+  transition: transform .15s, box-shadow .15s, background .15s, border-color .15s;   /* smooth change instead of a jump */
 }
 .btn:hover { text-decoration: none; transform: translateY(-1px); }
 .btn:active { transform: none; }
@@ -213,7 +222,7 @@ a.icon-btn { font-weight: 400; }
 
 /* search bar + filter tabs */
 .search {
-  display: flex; align-items: center; gap: var(--sp-3); padding: 8px 8px 8px 20px;
+  display: flex; align-items: center; gap: var(--sp-3); padding: 8px 8px 8px 20px;   /* flexbox: lines children up in a row (or column) */
   background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-sm);
 }
 .search > .ic { color: var(--mut); width: 22px; height: 22px; }
@@ -265,7 +274,9 @@ a.tile:hover { text-decoration: none; transform: translateY(-2px); box-shadow: v
 .tile-body { flex: 1; min-width: 0; }
 .tile-value { display: block; font-size: 24px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
 .tile-label { display: block; font-size: 14px; font-weight: 600; color: var(--mut); margin-top: 2px; }
+/* responsive: the rules inside only apply on screens 1100px wide or less (smaller screens) */
 @media (max-width: 1100px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+/* responsive: the rules inside only apply on screens 560px wide or less (smaller screens) */
 @media (max-width: 560px)  { .tiles { grid-template-columns: 1fr; } }
 
 /* hero (homepage / landing) */
@@ -306,13 +317,14 @@ a.tile:hover { text-decoration: none; transform: translateY(-2px); box-shadow: v
 
 /* ---------- 8. Header, bottom nav, footer ---------- */
 .site-header {
-  position: sticky; top: 0; z-index: 30;
+  position: sticky; top: 0; z-index: 30;   /* sticky: stays at the top while the page scrolls */
   background: rgba(255, 255, 255, .78);
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
   padding-top: env(safe-area-inset-top, 0px);
 }
 :root[data-theme="dark"] .site-header { background: rgba(18, 18, 20, .78); }
+/* follows the phone/computer dark-mode setting */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .site-header { background: rgba(18, 18, 20, .78); }
 }
@@ -345,32 +357,40 @@ a.tile:hover { text-decoration: none; transform: translateY(-2px); box-shadow: v
 .bottom-nav a[aria-current="page"] { color: var(--red); }
 .bottom-nav .ic { width: 22px; height: 22px; }
 
+/* responsive: the rules inside only apply on screens 1100px wide or less (smaller screens) */
 @media (max-width: 1100px) { .nav-links a .ic { display: none; } }
+/* responsive: the rules inside only apply on screens 860px wide or less (smaller screens) */
 @media (max-width: 860px)  { .site-header .bar { padding: 0 16px; } .btn-label { display: none; } }
+/* responsive: the rules inside only apply on screens 760px wide or less (smaller screens) */
 @media (max-width: 760px)  { .nav-links { display: none; } .bottom-nav { display: block; } }
 
 .site-footer { max-width: var(--page-max); margin: 0 auto; padding: var(--sp-5) 32px; display: flex; justify-content: space-between; gap: var(--sp-3); font-size: 12px; color: var(--mut); }
 .site-footer a { color: inherit; font-weight: 400; }
+/* responsive: the rules inside only apply on screens 760px wide or less (smaller screens) */
 @media (max-width: 760px) { .site-footer { padding: var(--sp-4) 16px calc(var(--bottom-nav-h) + var(--sp-4)); } }
 
 /* ---------- 9. Feedback: toasts, spinner, skeletons, empty state ---------- */
 .toast-region { position: fixed; z-index: 100; right: var(--sp-4); bottom: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-2); max-width: min(380px, calc(100vw - 32px)); }
+/* responsive: the rules inside only apply on screens 760px wide or less (smaller screens) */
 @media (max-width: 760px) { .toast-region { left: var(--sp-4); bottom: calc(var(--bottom-nav-h) + var(--sp-3) + env(safe-area-inset-bottom, 0px)); max-width: none; } }
 .toast { display: flex; align-items: flex-start; gap: var(--sp-3); padding: 14px 16px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-left: 4px solid var(--black); border-radius: 14px; box-shadow: var(--shadow-md); font-size: 14px; font-weight: 600; animation: toast-in .2s ease-out; }
 .toast.success { border-left-color: var(--ok); }
 .toast.error   { border-left-color: var(--red); }
 .toast.warn    { border-left-color: var(--warn); }
 .toast .close  { margin-left: auto; background: none; border: 0; color: var(--mut); cursor: pointer; font-size: 18px; line-height: 1; }
+/* animation: the steps of a small movement, used by "animation:" rules */
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 .spinner { width: 22px; height: 22px; display: inline-block; border: 3px solid var(--line); border-top-color: var(--red); border-radius: 50%; animation: spin .7s linear infinite; }
 .spinner.lg { width: 36px; height: 36px; border-width: 4px; }
+/* animation: the steps of a small movement, used by "animation:" rules */
 @keyframes spin { to { transform: rotate(360deg); } }
 .loading-block { display: flex; justify-content: center; padding: var(--sp-7) 0; }
 
 .skeleton { display: block; border-radius: var(--r-sm); background: linear-gradient(90deg, var(--soft) 25%, var(--line) 50%, var(--soft) 75%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; }
 .skeleton.line  { height: 14px; margin: var(--sp-2) 0; }
 .skeleton.thumb { aspect-ratio: 4 / 3; border-radius: var(--r-lg); }
+/* animation: the steps of a small movement, used by "animation:" rules */
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 .empty { text-align: center; padding: var(--sp-7) var(--sp-4); border: 1.5px dashed var(--line); border-radius: var(--r-card); color: var(--mut); }
@@ -464,7 +484,7 @@ button.avatar:hover { transform: translateY(-1px); box-shadow: 0 0 0 2px var(--r
 /* subtle campus backdrop (Canvas-style: rich slightly-translucent photo + solid bold main panel) */
 body:not(.login-page) { position: relative; z-index: 0; }
 body:not(.login-page)::before {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;   /* fixed: stays in the same place on screen even when scrolling */
   background:
     linear-gradient(rgba(250, 249, 247, 0.25), rgba(250, 249, 247, 0.25)),
     url("../images/ash3.webp") center / cover no-repeat;
@@ -474,6 +494,7 @@ body:not(.login-page)::before {
     linear-gradient(rgba(10, 10, 12, 0.55), rgba(10, 10, 12, 0.55)),
     url("../images/ash3.webp") center / cover no-repeat;
 }
+/* follows the phone/computer dark-mode setting */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) body:not(.login-page)::before {
     background:
@@ -492,6 +513,7 @@ body:not(.login-page) main.page {
   margin-bottom: 48px;
   overflow: hidden;
 }
+/* responsive: the rules inside only apply on screens 760px wide or less (smaller screens) */
 @media (max-width: 760px) {
   body:not(.login-page) main.page {
     margin-top: 12px;

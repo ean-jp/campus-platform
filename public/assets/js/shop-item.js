@@ -3,13 +3,13 @@ Shop.boot('browse', function (app) {
   var el = Shop.el, id = Shop.params().id;
   if (!id) { UI.empty(app, 'No item selected', 'Pick something from the shop.', { label: 'Browse the shop', href: Shop.url('browse.html') }); return; }
 
-  return API.get('/items/' + encodeURIComponent(id)).then(function (it) {
+  return API.get('/items/' + encodeURIComponent(id)).then(function (it) {   // 404 if the product is hidden or the shop is not approved
     Shop.clear(app);
     document.title = it.name + ' · Campus Platform';
 
     // gallery
     var images = it.images && it.images.length ? it.images.map(function (i) { return { path: i.path, alt: i.alt || it.name }; }) : [{ path: null, alt: it.name }];
-    var main = el('img', { src: Shop.imgSrc(images[0].path), alt: images[0].alt });
+    var main = el('img', { src: Shop.imgSrc(images[0].path), alt: images[0].alt });   // alt text for screen readers
     var gallery = el('div', { class: 'shop-gallery' }, el('div', { class: 'main' }, main));
     if (images.length > 1) {
       var thumbs = el('div', { class: 'shop-thumbs' });
@@ -23,10 +23,11 @@ Shop.boot('browse', function (app) {
     }
 
     // buy row
-    var qty = 1, max = Math.min(it.stock, 99);
+    var qty = 1, max = Math.min(it.stock, 99);   // can't pick more than the stock
     var qtyNum = el('span', { text: '1' });
     var dec = el('button', { type: 'button', 'aria-label': 'Less', text: '−', on: { click: function () { if (qty > 1) { qty--; sync(); } } } });
     var inc = el('button', { type: 'button', 'aria-label': 'More', text: '+', on: { click: function () { if (qty < max) { qty++; sync(); } } } });
+    // Update the number and switch off − / + at the limits
     function sync() { qtyNum.textContent = qty; dec.disabled = qty <= 1; inc.disabled = qty >= max; }
     sync();
     var addBtn = el('button', { class: 'btn primary', type: 'button', disabled: !it.in_stock, on: { click: function (e) { Shop.addToCart(it.id, e.currentTarget, qty); } } }, it.in_stock ? [Shop.icon('bag'), 'Add to cart'] : 'Sold out');
@@ -53,7 +54,7 @@ Shop.boot('browse', function (app) {
     app.appendChild(el('div', { class: 'shop-split' }, gallery, info));
 
     // reviews
-    var writeBtn = it.can_review ? el('button', { class: 'btn ghost sm', type: 'button', on: { click: function () { reviewDialog(it); } } }, Shop.icon('star'), 'Write a review') : null;
+    var writeBtn = it.can_review ? el('button', { class: 'btn ghost sm', type: 'button', on: { click: function () { reviewDialog(it); } } }, Shop.icon('star'), 'Write a review') : null;   // the server decides if this user may review (bought + order completed)
     app.appendChild(el('section', { class: 'section' },
       el('div', { class: 'section-head' }, el('h2', { text: 'Reviews' }), writeBtn),
       it.reviews && it.reviews.length
@@ -63,6 +64,7 @@ Shop.boot('browse', function (app) {
         : el('p', { class: 'muted', text: 'No reviews yet. Buyers can review items after a completed order.' })));
   });
 
+  // Pop-up to pick 1-5 stars and write a comment, then POST /reviews
   function reviewDialog(it) {
     var chosen = 5;
     var starBtns = [];
@@ -75,6 +77,7 @@ Shop.boot('browse', function (app) {
         b.setAttribute('aria-checked', idx + 1 === chosen ? 'true' : 'false');
       });
     }
+    // 5 star buttons; (function (val) {...})(s) keeps the right number for each button
     for (var s = 1; s <= 5; s++) {
       (function (val) {
         var b = el('button', { type: 'button', class: 'icon-btn', style: 'font-size:24px;width:40px;height:40px', role: 'radio', 'aria-label': val + ' star' + (val > 1 ? 's' : ''), on: { click: function () { chosen = val; paint(); } } });
@@ -94,10 +97,11 @@ Shop.boot('browse', function (app) {
     } });
   }
 
+  // Pop-up to report a product to the admin (POST /reports)
   function reportDialog(it) {
     var ta = el('textarea', { class: 'textarea', maxlength: '500', placeholder: 'What is wrong with this listing?', 'aria-label': 'Reason' });
     Shop.modal({ title: 'Report this listing', confirmLabel: 'Send report', body: el('div', null, el('p', { class: 'muted', text: 'The admin will review ' + it.name + '.' }), ta), onConfirm: function (btn) {
-      if (ta.value.trim().length < 5) { UI.error('Please write at least 5 characters.'); return false; }
+      if (ta.value.trim().length < 5) { UI.error('Please write at least 5 characters.'); return false; }   // same rule as the server: at least 5 characters
       return UI.run(btn, function () { return API.post('/reports', { item_id: it.id, reason: ta.value.trim() }); }, 'Sending…').then(function () { UI.success('Thanks. The admin will review this listing.'); });
     } });
   }

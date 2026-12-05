@@ -16,9 +16,10 @@ namespace App\Controllers\Vendor;
  */
 final class NotificationController extends VendorBase
 {
+    // GET /notifications: my latest 50, newest first. Works for any logged-in user, not just vendors.
     public function index(): void
     {
-        $user = $this->user();
+        $user = $this->user();   // logged-in user (401 otherwise)
         $stmt = $this->db->prepare(
             'SELECT id, type, message, link, is_read, created_at FROM notifications
               WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 50'
@@ -33,9 +34,10 @@ final class NotificationController extends VendorBase
             'sent_at' => $n['created_at'],
         ], $stmt->fetchAll());
 
-        $this->ok($list, 200, ['unread_count' => $this->unread((int) $user['id'])]);
+        $this->ok($list, 200, ['unread_count' => $this->unread((int) $user['id'])]);   // the red number on the bell
     }
 
+    // PATCH /notifications/{id}/read: mark one as read.
     public function markRead(array $p): void
     {
         $user = $this->user();
@@ -46,6 +48,7 @@ final class NotificationController extends VendorBase
         $this->ok(['unread_count' => $this->unread((int) $user['id'])]);
     }
 
+    // POST /notifications/read-all: mark every one of MY notifications as read.
     public function markAllRead(): void
     {
         $user = $this->user();
@@ -54,6 +57,7 @@ final class NotificationController extends VendorBase
         $this->ok(['unread_count' => 0]);
     }
 
+    // How many unread notifications this user has.
     private function unread(int $userId): int
     {
         $s = $this->db->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0');

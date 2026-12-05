@@ -13,15 +13,18 @@ use Throwable;
 require_once BASE_PATH . '/app/Core/Session.php';
 require_once BASE_PATH . '/app/Middleware/AuthMiddleware.php';
 
+// Person 5: the PROVIDER dashboard (counsellors, tutors, advisors).
+// A provider only ever sees bookings for their OWN provider profile: every query has "p.user_id = ?".
 final class ProviderController
 {
     // ==========================================
     // PROVIDER AUTHENTICATION
     // ==========================================
 
+    // Only accounts the admin linked to an active provider (403 otherwise). Returns the user id.
     private static function requireEligibleProvider(): int
     {
-        $user = \requireProvider();
+        $user = \requireProvider();   // checks the providers table on the server
 
         $userId = (int) $user['id'];
 
@@ -38,6 +41,7 @@ final class ProviderController
         return $userId;
     }
 
+    // The provider profile(s) linked to this login, with the service name.
     private static function getProviderProfiles(int $userId): array
     {
         $db = Database::connection();
@@ -72,6 +76,7 @@ final class ProviderController
     // DASHBOARD STATISTICS
     // ==========================================
 
+    // Numbers for the dashboard tiles. SUM(CASE WHEN ... THEN 1 ELSE 0 END) counts the rows that match each rule.
     private static function getStatistics(int $userId): array
     {
         $db = Database::connection();
@@ -135,13 +140,14 @@ final class ProviderController
 
         $stmt->execute([$userId]);
 
-        return array_map('intval', $stmt->fetch());
+        return array_map('intval', $stmt->fetch());   // turn every number into an integer
     }
 
     // ==========================================
     // PROVIDER APPOINTMENTS
     // ==========================================
 
+    // Every booking with MY provider profile. provider_notes (private notes) are only ever read by the provider themselves.
     private static function getAppointments(int $userId): array
     {
         $db = Database::connection();
@@ -212,6 +218,7 @@ final class ProviderController
     // PROVIDER AVAILABILITY
     // ==========================================
 
+    // My future time slots, free or booked.
     private static function getAvailability(int $userId): array
     {
         $db = Database::connection();
@@ -257,6 +264,7 @@ final class ProviderController
     // COMBINE DASHBOARD DATA
     // ==========================================
 
+    // Put everything together and sort bookings into: upcoming / waiting for review (ended, not marked) / history.
     private static function getDashboardData(int $userId): array
     {
         $profiles = self::getProviderProfiles($userId);
@@ -303,6 +311,7 @@ final class ProviderController
     // PROVIDER DASHBOARD API
     // ==========================================
 
+    // GET /api/v1/resources/provider/dashboard (JSON)
     public static function dashboard(array $params): void
     {
         $userId = self::requireEligibleProvider();
@@ -317,7 +326,7 @@ final class ProviderController
             );
         }
 
-        header('Cache-Control: no-store');
+        header('Cache-Control: no-store');   // private data: never cache
 
         Response::success($data, 200);
     }
@@ -326,6 +335,7 @@ final class ProviderController
     // PROVIDER DASHBOARD PAGE
     // ==========================================
 
+    // GET /resources/provider/dashboard (HTML page)
     public static function dashboardPage(array $params): void
     {
         $user = \Session::user();
@@ -354,7 +364,7 @@ final class ProviderController
             exit;
         }
 
-        if (!User::isProvider($userId) ||
+        if (!User::isProvider($userId) ||   // not linked to an active provider -> 403
             $account['role'] === 'admin' ||
             empty($account['email_verified_at'])) {
 
@@ -392,7 +402,7 @@ final class ProviderController
         $availability =
             $dashboard['availability'];
 
-        $csrfToken = Csrf::token();
+        $csrfToken = Csrf::token();   // the page needs it for its buttons and notes form
 
         header('Cache-Control: no-store');
 
@@ -404,6 +414,7 @@ final class ProviderController
     // REQUEST BODY AND CSRF VALIDATION
     // ==========================================
 
+    // Read the JSON/form body and check the CSRF token.
     private static function getProtectedBody(): array
     {
         $body = $_POST;
@@ -443,6 +454,7 @@ final class ProviderController
     // VALIDATE BOOKING ID
     // ==========================================
 
+    // {id} from the URL must be a positive whole number.
     private static function getBookingId(array $params): int
     {
         $bookingId = filter_var(
@@ -466,6 +478,7 @@ final class ProviderController
     // RETRIEVE AND LOCK OWNED APPOINTMENT
     // ==========================================
 
+    // Load a booking ONLY if it is with MY provider profile ("p.user_id = ?"), and lock it (FOR UPDATE).
     private static function getOwnedBooking(
         \PDO $db,
         int $bookingId,
@@ -518,6 +531,7 @@ final class ProviderController
     // UPDATE APPOINTMENT STATUS
     // ==========================================
 
+    // Shared by complete() and noShow(): only after the appointment has ended, only if still "confirmed".
     private static function updateAppointmentStatus(
         array $params,
         string $newStatus
@@ -531,7 +545,7 @@ final class ProviderController
 
         if (!in_array(
             $newStatus,
-            ['completed', 'no_show'],
+            ['completed', 'no_show'],   // whitelist
             true
         )) {
 
@@ -573,7 +587,7 @@ final class ProviderController
                 );
             }
 
-            if ((int) $booking['appointment_ended'] !== 1) {
+            if ((int) $booking['appointment_ended'] !== 1) {   // can't mark an appointment that hasn't happened yet
 
                 $db->rollBack();
 
@@ -638,6 +652,7 @@ final class ProviderController
     // MARK APPOINTMENT AS COMPLETED
     // ==========================================
 
+    // POST .../provider/bookings/{id}/complete
     public static function complete(array $params): void
     {
         self::updateAppointmentStatus(
@@ -650,6 +665,7 @@ final class ProviderController
     // MARK APPOINTMENT AS NO-SHOW
     // ==========================================
 
+    // POST .../provider/bookings/{id}/no-show
     public static function noShow(array $params): void
     {
         self::updateAppointmentStatus(
@@ -662,6 +678,8 @@ final class ProviderController
     // SAVE PRIVATE PROVIDER NOTES
     // ==========================================
 
+    // POST .../provider/bookings/{id}/notes: save PRIVATE notes (e.g. counselling notes).
+    // Only this provider can read them; the admin pages never select this column.
     public static function saveNotes(array $params): void
     {
         $userId = self::requireEligibleProvider();
@@ -681,7 +699,7 @@ final class ProviderController
 
         $notes = trim($body['notes']);
 
-        if (strlen($notes) > 10000) {
+        if (strlen($notes) > 10000) {   // max 10,000 characters
 
             Response::error(
                 'Provider notes exceed the permitted length',
@@ -728,7 +746,7 @@ final class ProviderController
             );
 
             $stmt->execute([
-                $notes === '' ? null : $notes,
+                $notes === '' ? null : $notes,   // empty notes are saved as NULL
                 $bookingId
             ]);
 
@@ -747,7 +765,7 @@ final class ProviderController
             }
 
             error_log(
-                'Provider notes could not be saved'
+                'Provider notes could not be saved'   // the notes themselves are never written to the log (privacy)
             );
 
             Response::error(

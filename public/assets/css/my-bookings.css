@@ -95,7 +95,7 @@
 .my-bookings-header h1 {
     margin: 0 0 12px;
 
-    font-size: clamp(26px, 4vw, 36px);
+    font-size: clamp(26px, 4vw, 36px);   /* clamp(min, preferred, max): grows with the screen but stays between min and max */
     font-weight: 700;
     letter-spacing: -1px;
 }
@@ -110,7 +110,7 @@
 }
 
 .my-bookings-header-actions {
-    display: flex;
+    display: flex;   /* flexbox: lines children up in a row (or column) */
     justify-content: center;
     flex-wrap: wrap;
     gap: 12px;
@@ -296,7 +296,7 @@
    ========================================== */
 
 .bookings-statistics {
-    display: grid;
+    display: grid;   /* grid layout: places children in rows and columns */
 
     grid-template-columns:
         repeat(4, minmax(0, 1fr));
@@ -739,6 +739,7 @@
    ========================================== */
 
 .my-bookings-container a:focus-visible,
+/* accessibility: clear outline when moving around with the keyboard */
 .my-bookings-container button:focus-visible {
     outline: 2px solid var(--red);
     outline-offset: 3px;
@@ -765,6 +766,7 @@
    TABLET RESPONSIVENESS
    ========================================== */
 
+/* responsive: the rules inside only apply on screens 950px wide or less (smaller screens) */
 @media (max-width: 950px) {
 
     .my-bookings-container {
@@ -793,6 +795,7 @@
    MOBILE RESPONSIVENESS
    ========================================== */
 
+/* responsive: the rules inside only apply on screens 600px wide or less (smaller screens) */
 @media (max-width: 600px) {
 
     .my-bookings-page {
@@ -922,6 +925,7 @@
     }
 }
 
+/* responsive: the rules inside only apply on screens 360px wide or less (smaller screens) */
 @media (max-width: 360px) {
 
     .my-bookings-container {
@@ -941,12 +945,13 @@
    REDUCED MOTION ACCESSIBILITY
    ========================================== */
 
+/* accessibility: less movement for people who turned off animations */
 @media (prefers-reduced-motion: reduce) {
 
     .my-bookings-container *,
     .my-bookings-container *::before,
     .my-bookings-container *::after {
-        transition: none !important;
+        transition: none !important;   /* smooth change instead of a jump */
         animation: none !important;
         scroll-behavior: auto !important;
     }
@@ -963,12 +968,14 @@
     cursor: pointer;
 }
 
+/* :hover = when the mouse is over it */
 .my-bookings-container .bookings-primary-button:hover {
     background: #8E2427;
     color: #ffffff;
     border-color: #8E2427;
 }
 
+/* :active = while it is being clicked */
 .my-bookings-container .bookings-primary-button:active {
     background: #792023;
     color: #ffffff;

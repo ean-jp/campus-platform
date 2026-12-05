@@ -2,10 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- viewport: makes the page fit phone screens (responsive design) -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Become a Vendor · Campus Platform</title>
     <link rel="icon" href="../assets/images/ashesi-logo.png">
+  <!-- web fonts from Google Fonts -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Poppins:wght@400;500;600&display=swap">
+  <!-- styles.css = the shared design kit (colours, buttons, forms) used by every page -->
   <link rel="stylesheet" href="../assets/css/styles.css">
   <link rel="stylesheet" href="../assets/css/vendor.css">
 </head>
@@ -60,7 +63,9 @@
         <!-- Shown by vendor/apply.js when this person already has a request -->
         <div class="v-alert info" role="status" id="apply-status" hidden><i class="v-ic v-ic-check-circle" aria-hidden="true"></i><span id="apply-status-text"></span></div>
 
+        <!-- novalidate turns off the browser pop-ups; our JavaScript shows messages, and the SERVER checks everything again -->
         <form class="v-card" action="#" method="post" id="apply-form" novalidate>
+          <!-- CSRF token: filled in by JavaScript and sent with the form, so other websites cannot submit it -->
           <input type="hidden" name="csrf_token" value="">
           <span class="v-eyebrow">Your application</span>
           <h2 style="margin-bottom:24px">Tell us about your shop</h2>
@@ -119,6 +124,7 @@
     </div>
   </main>
 
+  <!-- scripts load at the end so the HTML is ready first; ui.js and api.js (helpers) must come before the page's own script -->
   <script src="../assets/js/ui.js"></script>
   <script src="../assets/js/api.js"></script>
   <script src="../assets/js/vendor/common.js"></script>

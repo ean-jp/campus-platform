@@ -23,12 +23,12 @@ final class CheckoutController
 {
     public static function place(): void
     {
-        $user = CurrentUser::require();
+        $user = CurrentUser::require();   // must be logged in; CSRF token checked
         $body = Input::body();
 
         // ---- 1. validate what the buyer chose (no money values are ever read from the request)
         $fulfilment = Input::text($body, 'fulfilment', 'pickup', 10);
-        if (!in_array($fulfilment, ['pickup', 'delivery'], true)) {
+        if (!in_array($fulfilment, ['pickup', 'delivery'], true)) {   // whitelist: only these two options
             Response::error("'fulfilment' must be pickup or delivery", 422);
         }
         $payment = Input::text($body, 'payment_method', 'pay_on_delivery', 30);
@@ -43,7 +43,7 @@ final class CheckoutController
             $spot = null;
         }
         $phone = Input::text($body, 'contact_phone', null, 20) ?? ($user['phone'] ?: null);
-        if ($user['account_type'] === 'guest' && $phone === null) {
+        if ($user['account_type'] === 'guest' && $phone === null) {   // account type comes from the database, not from the browser
             Response::error('Guests must enter a phone number so vendors can reach them', 422);
         }
         if ($phone !== null && !Support::validPhone($phone)) {
@@ -51,7 +51,7 @@ final class CheckoutController
         }
 
         $db = Database::connection();
-        $db->beginTransaction();
+        $db->beginTransaction();   // TRANSACTION: every order + every stock change is saved together, or none of it
         try {
             // ---- 2. read the cart, locking the item rows so stock cannot change underneath us
             $stmt = $db->prepare(
@@ -68,7 +68,7 @@ final class CheckoutController
                  ORDER BY v.id, i.id
                  FOR UPDATE"
             );
-            $stmt->execute([$user['id']]);
+            $stmt->execute([$user['id']]);   // FOR UPDATE (end of the query) locks these item rows until we commit
             $lines = $stmt->fetchAll();
             if (!$lines) {
                 $db->rollBack();
@@ -82,7 +82,7 @@ final class CheckoutController
                     $db->rollBack();
                     Response::error($l['name'] . ' is no longer available. Remove it from your cart to continue', 409);
                 }
-                if ((int)$l['stock'] < (int)$l['quantity']) {
+                if ((int)$l['stock'] < (int)$l['quantity']) {   // not enough stock: cancel everything (rollBack)
                     $db->rollBack();
                     Response::error(((int)$l['stock'] === 0 ? $l['name'] . ' is sold out' : 'Only ' . (int)$l['stock'] . ' of ' . $l['name'] . ' left in stock'), 409);
                 }
@@ -90,16 +90,16 @@ final class CheckoutController
                     $db->rollBack();
                     Response::error('Delivery is only available for food. Choose pickup, or remove ' . $l['name'], 422);
                 }
-                $byVendor[(int)$l['vendor_id']][] = $l;
+                $byVendor[(int)$l['vendor_id']][] = $l;   // [vendor id => its cart lines]
             }
 
             // ---- 4. one order per vendor
-            $insOrder = $db->prepare(
+            $insOrder = $db->prepare(   // prepare once, run many times in the loop (faster)
                 'INSERT INTO orders (user_id, vendor_id, status, total, fulfilment, delivery_spot, contact_phone, payment_method, pickup_code)
                  VALUES (?, ?, \'received\', ?, ?, ?, ?, ?, ?)'
             );
             $insLine  = $db->prepare('INSERT INTO order_items (order_id, item_id, item_name, unit_price, quantity) VALUES (?, ?, ?, ?, ?)');
-            $takeStock = $db->prepare("UPDATE items SET stock = stock - ? WHERE id = ? AND stock >= ? AND status = 'active'");
+            $takeStock = $db->prepare("UPDATE items SET stock = stock - ? WHERE id = ? AND stock >= ? AND status = 'active'");   // 'AND stock >= ?' means the update only happens if enough is left, so stock can never go below 0
             $notify   = $db->prepare('INSERT INTO notifications (user_id, type, message, link) VALUES (?, \'new_order\', ?, ?)');
 
             $orders = [];
@@ -108,19 +108,19 @@ final class CheckoutController
             foreach ($byVendor as $vendorId => $vlines) {
                 $cents = 0;
                 foreach ($vlines as $l) {
-                    $cents += Support::cents($l['price']) * (int)$l['quantity'];
+                    $cents += Support::cents($l['price']) * (int)$l['quantity'];   // total worked out on the SERVER from database prices
                 }
-                $code = Support::pickupCode();
+                $code = Support::pickupCode();   // random 4-digit code the buyer shows when collecting
                 $insOrder->execute([$user['id'], $vendorId, number_format($cents / 100, 2, '.', ''), $fulfilment, $spot, $phone, $payment, $code]);
-                $orderId = (int)$db->lastInsertId();
+                $orderId = (int)$db->lastInsertId();   // the new order's id
 
                 $outLines = [];
                 $qtyTotal = 0;
                 foreach ($vlines as $l) {
                     $q = (int)$l['quantity'];
-                    $insLine->execute([$orderId, $l['item_id'], $l['name'], $l['price'], $q]);
+                    $insLine->execute([$orderId, $l['item_id'], $l['name'], $l['price'], $q]);   // copy the name and price into the order, so later price changes don't change old orders
                     $takeStock->execute([$q, $l['item_id'], $q]);
-                    if ($takeStock->rowCount() !== 1) {          // someone else bought it first
+                    if ($takeStock->rowCount() !== 1) {          // someone else bought it first   // rowCount() = rows changed; 0 means the stock check failed
                         $db->rollBack();
                         Response::error('Sorry, ' . $l['name'] . ' just sold out. Please review your cart', 409);
                     }
@@ -130,7 +130,7 @@ final class CheckoutController
                     $qtyTotal += $q;
                 }
 
-                $notify->execute([$vlines[0]['vendor_user_id'],
+                $notify->execute([$vlines[0]['vendor_user_id'],   // bell message for the vendor
                     sprintf('New order #%d: %d item%s, GH₵ %s', $orderId, $qtyTotal, $qtyTotal === 1 ? '' : 's', number_format($cents / 100, 2)),
                     'orders.html']);
 
@@ -156,11 +156,11 @@ final class CheckoutController
             }
 
             // ---- 5. empty the cart and commit
-            $db->prepare('DELETE ci FROM cart_items ci JOIN carts ct ON ct.id = ci.cart_id WHERE ct.user_id = ?')->execute([$user['id']]);
-            $db->commit();
+            $db->prepare('DELETE ci FROM cart_items ci JOIN carts ct ON ct.id = ci.cart_id WHERE ct.user_id = ?')->execute([$user['id']]);   // empty the cart as part of the same transaction
+            $db->commit();   // everything above becomes permanent at once
         } catch (Throwable $e) {
             if ($db->inTransaction()) {
-                $db->rollBack();
+                $db->rollBack();   // undo every change made since beginTransaction()
             }
             throw $e;            // index.php logs it and shows a friendly 500
         }
@@ -168,7 +168,7 @@ final class CheckoutController
         // Send confirmation emails to both vendors and the buyer after the transaction commits.
         $buyerEmail = (string) ($user['email'] ?? '');
         $buyerName  = (string) ($user['name'] ?? $user['full_name'] ?? 'Customer');
-        foreach ($vendorEmails as $ve) {
+        foreach ($vendorEmails as $ve) {   // emails are sent AFTER commit: a slow or failed email can't undo the orders
             if ($ve['email'] !== '') {
                 \App\Services\VendorMailService::sendNewOrderToVendor(
                     $ve['email'],

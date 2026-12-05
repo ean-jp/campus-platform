@@ -16,6 +16,7 @@ USE campus_platform;
 
 DELETE FROM users WHERE id BETWEEN 101 AND 106;   -- providers.user_id becomes NULL again, user_emails rows go too
 
+-- ordinary user accounts (role = user); what makes them providers is the link below, not a role
 INSERT INTO users (id, full_name, email, phone, password_hash, account_type, role, status, email_verified_at) VALUES
 (101, 'Academic Advisor A', 'advisor.a@ashesi.edu.gh',    '0240000101', '$2y$10$24G8vZkOkrd5FLM2tUxuxe5R1RUGP8qaAV42IYm0wgWR83ZFDS8hC', 'ashesi', 'user', 'active', NOW()),
 (102, 'Academic Advisor B', 'advisor.b@ashesi.edu.gh',    '0240000102', '$2y$10$24G8vZkOkrd5FLM2tUxuxe5R1RUGP8qaAV42IYm0wgWR83ZFDS8hC', 'ashesi', 'user', 'active', NOW()),
@@ -24,6 +25,7 @@ INSERT INTO users (id, full_name, email, phone, password_hash, account_type, rol
 (105, 'Counsellor A',       'counsellor.a@ashesi.edu.gh', '0240000105', '$2y$10$24G8vZkOkrd5FLM2tUxuxe5R1RUGP8qaAV42IYm0wgWR83ZFDS8hC', 'ashesi', 'user', 'active', NOW()),
 (106, 'Career Advisor A',   'career.a@ashesi.edu.gh',     '0240000106', '$2y$10$24G8vZkOkrd5FLM2tUxuxe5R1RUGP8qaAV42IYm0wgWR83ZFDS8hC', 'ashesi', 'user', 'active', NOW());
 
+-- INSERT ... SELECT copies rows from a query instead of typing VALUES
 INSERT INTO user_emails (user_id, email, is_ashesi, verified_at)
 SELECT id, email, 1, NOW() FROM users WHERE id BETWEEN 101 AND 106;
 

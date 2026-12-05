@@ -23,6 +23,7 @@ A.boot('activity', function (app) {
     bookings: [['all', 'All'], ['confirmed', 'Confirmed'], ['completed', 'Completed'], ['cancelled', 'Cancelled'], ['no_show', 'No-show']]
   };
 
+  // Two buttons: Marketplace orders / Resource bookings
   function drawSwitch() {
     A.clear(switchBox);
     [['orders', 'Marketplace orders', 'bag'], ['bookings', 'Resource bookings', 'clock']].forEach(function (v) {
@@ -53,11 +54,12 @@ A.boot('activity', function (app) {
     ]
   };
 
+  // Get one page of orders or bookings (read-only) and draw the table
   function load() {
     A.setParams({ view: view === 'orders' ? '' : view, status: status === 'all' ? '' : status, page: page > 1 ? page : '' });
     drawSwitch();
     UI.loading(out);
-    API.get('/admin/' + view, { status: status, page: page }, { full: true }).then(function (res) {
+    API.get('/admin/' + view, { status: status, page: page }, { full: true }).then(function (res) {   // view is 'orders' or 'bookings'
       var n = (res.meta && res.meta.counts) || {};
       A.clear(tabsBox).appendChild(A.tabs(STATUSES[view].map(function (s) {
         return { key: s[0], label: s[1], count: n[s[0]] || 0 };

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+// VIEW: one provider's free time slots, grouped by day ($groupedSlots comes from ResourceController::slotsPage()).
+// Escape text before printing it in HTML (stops XSS).
 function escapeHtml($value): string
 {
     return htmlspecialchars(
@@ -73,6 +75,7 @@ function escapeHtml($value): string
 
         <?php else: ?>
 
+            <!-- one block per day, one button per free slot -->
             <?php foreach ($groupedSlots as $date => $slots): ?>
 
                 <section class="appointment-day">
@@ -85,6 +88,7 @@ function escapeHtml($value): string
 
                     <div class="time-slots">
 
+                        <!-- resources.js reads data-slot-id and POSTs the booking -->
                         <?php foreach ($slots as $slot): ?>
 
                             <button

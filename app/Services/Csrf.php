@@ -18,6 +18,7 @@ require_once dirname(__DIR__) . '/Core/Session.php';
  */
 final class Csrf
 {
+    // name of the token inside $_SESSION
     private const KEY = 'csrf_token';
 
     /** The token for this session (created the first time it is needed). */
@@ -25,7 +26,7 @@ final class Csrf
     {
         \Session::start();
         if (empty($_SESSION[self::KEY])) {
-            $_SESSION[self::KEY] = bin2hex(random_bytes(32));
+            $_SESSION[self::KEY] = bin2hex(random_bytes(32));   // 64 random hex characters: impossible to guess
         }
         return $_SESSION[self::KEY];
     }
@@ -34,8 +35,10 @@ final class Csrf
     public static function isValid(): bool
     {
         \Session::start();
+        // the token we stored for this browser, and the one this request sent (header first, then form field)
         $expected = $_SESSION[self::KEY] ?? '';
         $sent = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf_token'] ?? '');
+        // hash_equals = constant-time compare, so the token can't be guessed from how long the check takes
         return $expected !== '' && is_string($sent) && hash_equals($expected, $sent);
     }
 }

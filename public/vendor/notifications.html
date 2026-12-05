@@ -2,10 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- viewport: makes the page fit phone screens (responsive design) -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Notifications · Campus Platform</title>
     <link rel="icon" href="../assets/images/ashesi-logo.png">
+  <!-- web fonts from Google Fonts -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Poppins:wght@400;500;600&display=swap">
+  <!-- styles.css = the shared design kit (colours, buttons, forms) used by every page -->
   <link rel="stylesheet" href="../assets/css/styles.css">
   <link rel="stylesheet" href="../assets/css/vendor.css">
 </head>
@@ -48,6 +51,7 @@
     </section>
   </main>
 
+  <!-- bottom menu, shown only on phones (CSS hides it on big screens) -->
   <nav class="bottom-nav" aria-label="Vendor menu">
     <div class="items">
       <a href="index.html"><i class="v-ic v-ic-home" aria-hidden="true"></i>Home</a>
@@ -57,6 +61,7 @@
       <a href="profile.html"><i class="v-ic v-ic-store" aria-hidden="true"></i>Shop</a>
     </div>
   </nav>
+  <!-- scripts load at the end so the HTML is ready first; ui.js and api.js (helpers) must come before the page's own script -->
   <script src="../assets/js/ui.js"></script>
   <script src="../assets/js/api.js"></script>
   <script src="../assets/js/vendor/common.js"></script>

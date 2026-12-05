@@ -12,6 +12,9 @@ use App\Core\Router;
 
 // P2 - admin APIs. Every controller method starts with $this->admin() (requireAdmin),
 // and every POST/PATCH checks the CSRF token, so the checks live on the server.
+// This file returns a function; index.php calls it with the router so these routes get added.
+// REST pattern: GET = read, POST = create or do an action, PATCH = update part of something.
+// {id} in a path is read by the controller as $params['id'].
 return function (Router $router): void {
     // home
     $router->get('/api/v1/admin/me',    [DashboardController::class, 'me']);

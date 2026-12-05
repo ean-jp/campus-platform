@@ -9,6 +9,7 @@
   var logoImg = document.getElementById('logo-img');
   var badge = document.getElementById('open-badge');
 
+  // Put the saved shop details into the form
   function fill(p) {
     form.elements.business_name.value = p.shop_name;
     form.elements.description.value = p.description;
@@ -25,7 +26,7 @@
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     UI.fieldErrors(form, null);
-    UI.run(saveBtn, function () { return API.patch('/vendor/profile', API.formToJson(form)); }, 'Saving…')
+    UI.run(saveBtn, function () { return API.patch('/vendor/profile', API.formToJson(form)); }, 'Saving…')   // PATCH = update; the server checks every field
       .then(function (p) { fill(p); UI.success('Shop profile saved'); })
       .catch(function (err) { if (err.fields) UI.fieldErrors(form, err.fields); });
   });
@@ -35,9 +36,9 @@
     var f = logoInput.files[0];
     if (!f) return;
     UI.fieldErrors(form, null);
-    if (['image/jpeg', 'image/png', 'image/webp'].indexOf(f.type) < 0) { UI.fieldErrors(form, { logo: 'Use a JPG, PNG or WebP picture.' }); return; }
+    if (['image/jpeg', 'image/png', 'image/webp'].indexOf(f.type) < 0) { UI.fieldErrors(form, { logo: 'Use a JPG, PNG or WebP picture.' }); return; }   // quick check here; the server checks the real file again
     if (f.size > 2 * 1024 * 1024) { UI.fieldErrors(form, { logo: 'The picture is bigger than 2 MB.' }); return; }
-    var fd = new FormData();
+    var fd = new FormData();   // FormData = how files are sent (multipart), not JSON
     fd.append('logo', f, f.name);
     API.post('/vendor/profile/logo', fd)
       .then(function (p) { logoImg.src = V.img(p.logo); UI.success('Logo updated'); })
@@ -45,5 +46,5 @@
       .then(function () { logoInput.value = ''; });
   });
 
-  V.boot().then(function () { return API.get('/vendor/profile'); }).then(fill).catch(function () { /* handled */ });
+  V.boot().then(function () { return API.get('/vendor/profile'); }).then(fill).catch(function () { /* handled */ });   // load the saved details when the page opens
 })();

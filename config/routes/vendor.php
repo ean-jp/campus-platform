@@ -16,9 +16,9 @@ use App\Core\Router;
 // checks the CSRF token. Each query is limited to that vendor's own rows.
 return function (Router $router): void {
     // account
-    $router->get('/api/v1/vendor/me',         [VendorController::class, 'me']);
-    $router->post('/api/v1/vendor/apply',     [VendorController::class, 'apply']);
-    $router->get('/api/v1/vendor/approve',    [VendorController::class, 'approveViaLink']);
+    $router->get('/api/v1/vendor/me',         [VendorController::class, 'me']);   // who is this vendor, shop status, CSRF token
+    $router->post('/api/v1/vendor/apply',     [VendorController::class, 'apply']);   // 'Become a vendor' form -> request waits for the admin
+    $router->get('/api/v1/vendor/approve',    [VendorController::class, 'approveViaLink']);   // approve from the link in the admin's email
     $router->get('/api/v1/vendor/stats',      [VendorController::class, 'stats']);
     $router->get('/api/v1/vendor/categories', [VendorController::class, 'categories']);
 
@@ -28,12 +28,12 @@ return function (Router $router): void {
     $router->get('/api/v1/vendor/items/{id}',                    [ItemController::class, 'show']);
     $router->patch('/api/v1/vendor/items/{id}',                  [ItemController::class, 'update']);
     $router->delete('/api/v1/vendor/items/{id}',                 [ItemController::class, 'destroy']);
-    $router->post('/api/v1/vendor/items/{id}/images',            [ItemController::class, 'uploadImages']);
+    $router->post('/api/v1/vendor/items/{id}/images',            [ItemController::class, 'uploadImages']);   // photo upload (multipart form, not JSON)
     $router->delete('/api/v1/vendor/items/{id}/images/{imageId}', [ItemController::class, 'deleteImage']);
 
     // orders
     $router->get('/api/v1/vendor/orders',         [OrderController::class, 'index']);
-    $router->patch('/api/v1/vendor/orders/{id}',  [OrderController::class, 'update']);
+    $router->patch('/api/v1/vendor/orders/{id}',  [OrderController::class, 'update']);   // move an order: received -> preparing -> ready -> completed
 
     // Stage 3: shop profile + sales report
     $router->get('/api/v1/vendor/profile',        [ShopController::class, 'profile']);

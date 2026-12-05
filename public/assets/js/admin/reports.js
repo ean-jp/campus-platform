@@ -20,6 +20,7 @@ A.boot('reports', function (app) {
     restore: ['Put back in shop', 'primary', { title: 'Put this product back?', text: 'It shows in the shop again and the report is marked dismissed.', ok: 'Put back' }]
   };
 
+  // Get the reports for this tab
   function load() {
     A.setParams({ status: status === 'open' ? '' : status });
     UI.loading(list);
@@ -40,6 +41,7 @@ A.boot('reports', function (app) {
     }, function (err) { UI.empty(list, 'Could not load reports', err.message); });
   }
 
+  // One report card; buttons come from r.actions (what the SERVER allows)
   function card(r) {
     var acts = el('div', { class: 'acts' });
     (r.actions || []).forEach(function (a) {
@@ -65,6 +67,7 @@ A.boot('reports', function (app) {
       acts);
   }
 
+  // dismiss / hide / remove / restore, after "Are you sure?"
   function act(r, action, btn) {
     A.confirm(BTN[action][2]).then(function (yes) {
       if (!yes) return;

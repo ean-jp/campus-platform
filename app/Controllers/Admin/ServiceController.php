@@ -17,6 +17,7 @@ namespace App\Controllers\Admin;
  */
 final class ServiceController extends AdminBase
 {
+    // Reusable SQL piece: how many CONFIRMED bookings are still in the future (date + start time after now)
     private const UPCOMING =
         "SELECT COUNT(*) FROM bookings b
            JOIN time_slots t ON t.id = b.slot_id
@@ -25,6 +26,7 @@ final class ServiceController extends AdminBase
 
     // ================================================================ services
 
+    // GET /admin/services: every service with its provider count and upcoming bookings.
     public function services(): void
     {
         $this->admin();
@@ -37,6 +39,7 @@ final class ServiceController extends AdminBase
         $this->ok(array_map([$this, 'shapeService'], $rows));
     }
 
+    // POST /admin/services: add a service (e.g. Writing Centre).
     public function storeService(): void
     {
         $this->admin();
@@ -45,9 +48,10 @@ final class ServiceController extends AdminBase
         $name = $this->validServiceName($in['name'] ?? '', 0);
         $desc = $this->validDescription($in['description'] ?? '');
         $this->db->prepare('INSERT INTO resource_services (name, description, is_active) VALUES (?, ?, 1)')->execute([$name, $desc]);
-        $this->ok($this->serviceRow((int) $this->db->lastInsertId()), 201);
+        $this->ok($this->serviceRow((int) $this->db->lastInsertId()), 201);   // reply with the new row; 201 = Created
     }
 
+    // PATCH /admin/services/{id}: rename, change the description, or switch on/off.
     public function updateService(array $p): void
     {
         $this->admin();
@@ -70,10 +74,10 @@ final class ServiceController extends AdminBase
         }
         if (array_key_exists('is_active', $in)) {
             $active = self::bool($in['is_active']);
-            if (!$active && (int) $svc['is_active'] === 1) {
+            if (!$active && (int) $svc['is_active'] === 1) {   // switching OFF: refuse if students still have upcoming bookings
                 $n = (int) $this->value(self::UPCOMING . ' AND pp.service_id = ?', [$id]);
                 if ($n > 0) {
-                    $this->fail(409, 'HAS_BOOKINGS', "This service has $n upcoming booking" . ($n === 1 ? '' : 's') . '. Wait until they are done or cancelled before switching it off.');
+                    $this->fail(409, 'HAS_BOOKINGS', "This service has $n upcoming booking" . ($n === 1 ? '' : 's') . '. Wait until they are done or cancelled before switching it off.');   // 409 = conflict with the current state
                 }
             }
             $set[] = 'is_active = ?';
@@ -83,19 +87,20 @@ final class ServiceController extends AdminBase
             $this->invalid(['name' => 'Nothing to update.']);
         }
         $args[] = $id;
-        $this->db->prepare('UPDATE resource_services SET ' . implode(', ', $set) . ' WHERE id = ?')->execute($args);
+        $this->db->prepare('UPDATE resource_services SET ' . implode(', ', $set) . ' WHERE id = ?')->execute($args);   // column names are fixed strings from this file; values are ? placeholders
         $this->ok($this->serviceRow($id));
     }
 
     // ================================================================ providers
 
+    // GET /admin/providers?service_id=: list providers, optionally for one service.
     public function providers(): void
     {
         $this->admin();
         $where = '';
         $args = [];
         $sid = $_GET['service_id'] ?? '';
-        if (ctype_digit((string) $sid) && (int) $sid > 0) {
+        if (ctype_digit((string) $sid) && (int) $sid > 0) {   // only a positive whole number is used as a filter
             $where = ' WHERE p.service_id = ?';
             $args[] = (int) $sid;
         }
@@ -103,6 +108,7 @@ final class ServiceController extends AdminBase
         $this->ok(array_map([$this, 'shapeProvider'], $rows));
     }
 
+    // POST /admin/providers: add a provider. All field errors are collected in $err and sent together.
     public function storeProvider(): void
     {
         $this->admin();
@@ -113,7 +119,7 @@ final class ServiceController extends AdminBase
         $serviceId = $this->validServiceId($in['service_id'] ?? '', $err);
         $name = $this->validProviderName($in['name'] ?? '', $err);
         $bio = $this->validBio($in['bio'] ?? '', $err);
-        $userId = $this->loginUserId($in['login_email'] ?? '', $err);
+        $userId = $this->loginUserId($in['login_email'] ?? '', $err);   // optional: link to an existing account so they get the provider dashboard
         if ($err) {
             $this->invalid($err);
         }
@@ -122,6 +128,7 @@ final class ServiceController extends AdminBase
         $this->ok($this->providerRow((int) $this->db->lastInsertId()), 201);
     }
 
+    // PATCH /admin/providers/{id}: change only the fields that were sent.
     public function updateProvider(array $p): void
     {
         $this->admin();
@@ -150,7 +157,7 @@ final class ServiceController extends AdminBase
             $args[] = $bio === '' ? null : $bio;
         }
         if (array_key_exists('login_email', $in)) {
-            $set[] = 'user_id = ?';
+            $set[] = 'user_id = ?';   // linking an account is what makes that person a provider (see User::isProvider)
             $args[] = $this->loginUserId($in['login_email'], $err);
         }
         if (array_key_exists('is_active', $in)) {
@@ -177,6 +184,7 @@ final class ServiceController extends AdminBase
 
     // ================================================================ checks
 
+    // 2-80 characters and not already used by another service.
     private function validServiceName(mixed $raw, int $exceptId): string
     {
         $name = self::str($raw);
@@ -198,6 +206,7 @@ final class ServiceController extends AdminBase
         return $d;
     }
 
+    // &$err = passed BY REFERENCE: this function adds its message to the caller's error list.
     private function validServiceId(mixed $raw, array &$err): int
     {
         $s = self::str($raw);
@@ -233,7 +242,7 @@ final class ServiceController extends AdminBase
         if ($email === '') {
             return null;
         }
-        $u = $this->one('SELECT id, role, status, email_verified_at FROM users WHERE email = ?', [$email]);
+        $u = $this->one('SELECT id, role, status, email_verified_at FROM users WHERE email = ?', [$email]);   // find the account to link
         if (!$u || $u['status'] !== 'active') {
             $err['login_email'] = 'No active account has this email. The person must sign up first.';
         } elseif ($u['email_verified_at'] === null) {
@@ -248,6 +257,7 @@ final class ServiceController extends AdminBase
 
     // ================================================================ shapes
 
+    // Provider + its service name + the linked login email (LEFT JOIN: may have no login) + upcoming bookings
     private function providerSql(): string
     {
         return "SELECT p.id, p.service_id, s.name AS service_name, p.name, p.bio, p.is_active, u.email AS login_email,

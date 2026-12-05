@@ -24,14 +24,14 @@ require_once dirname(__DIR__) . '/Middleware/AuthMiddleware.php';
  */
 final class AuthController
 {
-    private static ?string $dummyHash = null;
+    private static ?string $dummyHash = null;   // fake hash used to make "no such account" as slow as "wrong password"
 
     // ---------------------------------------------------------------- csrf
 
     /** GET /auth/csrf: the page fetches this once and sends the token back on POST/PATCH/DELETE. */
     public static function csrf(): void
     {
-        Response::success(['csrf_token' => Csrf::token()]);
+        Response::success(['csrf_token' => Csrf::token()]);   // random token saved in the session; the page sends it back on every change
     }
 
     // -------------------------------------------------------------- signup
@@ -39,44 +39,47 @@ final class AuthController
     /** POST /auth/signup  { name, email, password, phone? } */
     public static function signup(): void
     {
-        $body = self::body();
-        self::guardCsrf($body);
+        $body = self::body();   // the JSON the sign-up form sent
+        self::guardCsrf($body);   // refuse forged requests from other websites (CSRF)
 
+        // read and clean each field; strtolower so A@x.com and a@x.com are the same account
         $name     = trim((string) ($body['name'] ?? ''));
         $email    = strtolower(trim((string) ($body['email'] ?? '')));
         $password = (string) ($body['password'] ?? '');
         $phone    = trim((string) ($body['phone'] ?? ''));
 
+        // server-side validation: collect one message per bad field (never trust the browser's checks alone)
         $fields = [];
         if (mb_strlen($name) < 2 || mb_strlen($name) > 100) {
             $fields['name'] = 'Enter your full name (2 to 100 characters).';
         }
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) {
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) {   // must look like an email
             $fields['email'] = 'Enter a valid email address.';
         }
         // bcrypt only uses the first 72 bytes, so refuse longer passwords instead of cutting them
         if (strlen($password) < 8 || strlen($password) > 72) {
             $fields['password'] = 'Use a password of 8 to 72 characters.';
         }
-        if ($phone !== '' && !preg_match('/^\+?[0-9 ]{9,15}$/', $phone)) {
+        if ($phone !== '' && !preg_match('/^\+?[0-9 ]{9,15}$/', $phone)) {   // regex: optional +, then 9-15 digits/spaces
             $fields['phone'] = 'Enter a valid phone number.';
         }
         if ($fields) {
-            self::fail('VALIDATION', 'Please check the highlighted fields.', 422, $fields);
+            self::fail('VALIDATION', 'Please check the highlighted fields.', 422, $fields);   // 422 = input not accepted; 'fields' tells the page which box to mark red
         }
 
         $accountType = User::accountTypeFor($email); // server decides, never the browser
-        $hash        = password_hash($password, PASSWORD_DEFAULT);
+        $hash        = password_hash($password, PASSWORD_DEFAULT);   // bcrypt hash with a random salt; the real password is never stored
         $phoneValue  = $phone === '' ? null : $phone;
 
+        // is this email already in the database?
         $existing = User::findByEmail($email);
         try {
             if ($existing) {
-                if ($existing['email_verified_at'] !== null) {
+                if ($existing['email_verified_at'] !== null) {   // already verified = a real account: refuse
                     self::fail('EMAIL_EXISTS', 'An account with this email already exists. Try logging in.', 409, ['email' => 'Already registered.']);
                 }
                 $userId = (int) $existing['id'];
-                User::updatePending($userId, $name, $hash, $accountType, $phoneValue);
+                User::updatePending($userId, $name, $hash, $accountType, $phoneValue);   // never verified: let them sign up again (overwrite the pending details)
             } else {
                 if (User::emailTaken($email)) {
                     self::fail('EMAIL_EXISTS', 'This email is already linked to another account.', 409, ['email' => 'Already in use.']);
@@ -84,25 +87,25 @@ final class AuthController
                 $userId = User::create($name, $email, $hash, $accountType, $phoneValue);
             }
         } catch (\PDOException $e) {
-            if ($e->getCode() === '23000') { // two sign-ups at the same moment
+            if ($e->getCode() === '23000') { // two sign-ups at the same moment   // 23000 = MySQL 'duplicate' error from the UNIQUE email index
                 self::fail('EMAIL_EXISTS', 'An account with this email already exists.', 409, ['email' => 'Already registered.']);
             }
             throw $e;
         }
 
-        $wait = VerificationService::secondsUntilResend($userId, 'signup');
+        $wait = VerificationService::secondsUntilResend($userId, 'signup');   // max one code per minute
         if ($wait > 0) {
-            self::fail('RATE_LIMITED', "Please wait {$wait} seconds before asking for another code.", 429);
+            self::fail('RATE_LIMITED', "Please wait {$wait} seconds before asking for another code.", 429);   // 429 = too many requests
         }
 
-        self::sendNewCode($userId, $email, $name, 'signup');
+        self::sendNewCode($userId, $email, $name, 'signup');   // make a 6-digit code (stored hashed) and email it
 
         Response::success([
             'email'       => $email,
             'account_type' => $accountType,
             'message'     => 'We sent a 6-digit code to your email.',
             'resend_in'   => VerificationService::RESEND_SECONDS,
-        ], 201);
+        ], 201);   // 201 = Created
     }
 
     // ------------------------------------------------------- verify email
@@ -116,7 +119,7 @@ final class AuthController
         $email = strtolower(trim((string) ($body['email'] ?? '')));
         $code  = trim((string) ($body['code'] ?? ''));
 
-        if (!preg_match('/^[0-9]{6}$/', $code)) {
+        if (!preg_match('/^[0-9]{6}$/', $code)) {   // exactly 6 digits
             self::fail('VALIDATION', 'Enter the 6-digit code.', 422, ['code' => 'The code is 6 digits.']);
         }
 
@@ -126,7 +129,7 @@ final class AuthController
             self::fail('INVALID_CODE', 'That code is not valid. Request a new one.', 422);
         }
 
-        $result = VerificationService::verify((int) $user['id'], $email, 'signup', $code);
+        $result = VerificationService::verify((int) $user['id'], $email, 'signup', $code);   // checks the hash, the 10-minute expiry and the 5-try limit
         switch ($result['status']) {
             case 'invalid':
                 $left = $result['remaining'];
@@ -140,13 +143,13 @@ final class AuthController
                 break;
         }
 
-        User::markVerified((int) $user['id']);
-        $fresh = User::findById((int) $user['id']);
+        User::markVerified((int) $user['id']);   // code was right: the email is now verified
+        $fresh = User::findById((int) $user['id']);   // re-read the account so the session gets up-to-date values
         if (!$fresh || $fresh['status'] !== 'active') {
             self::fail('ACCOUNT_SUSPENDED', 'This account is suspended.', 403);
         }
 
-        \Session::login(User::toSession($fresh));
+        \Session::login(User::toSession($fresh));   // log them in straight away (new session ID)
         Response::success(['user' => self::publicUser($fresh)]);
     }
 
@@ -164,7 +167,7 @@ final class AuthController
         }
 
         $user = User::findByEmail($email);
-        if ($user && $user['email_verified_at'] === null) {
+        if ($user && $user['email_verified_at'] === null) {   // only unverified accounts get a new sign-up code
             $wait = VerificationService::secondsUntilResend((int) $user['id'], 'signup');
             if ($wait > 0) {
                 self::fail('RATE_LIMITED', "Please wait {$wait} seconds before asking for another code.", 429);
@@ -186,7 +189,7 @@ final class AuthController
 
         $email    = strtolower(trim((string) ($body['email'] ?? '')));
         $password = (string) ($body['password'] ?? '');
-        $remember = filter_var($body['remember'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $remember = filter_var($body['remember'] ?? false, FILTER_VALIDATE_BOOLEAN);   // the 'Remember me' box: true/false
         $ip       = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'; // never trust X-Forwarded-For here
 
         if ($email === '' || $password === '') {
@@ -196,7 +199,7 @@ final class AuthController
             ]);
         }
 
-        if (LoginAttempt::isLocked($email, $ip)) {
+        if (LoginAttempt::isLocked($email, $ip)) {   // brute-force protection: 5 wrong passwords in 15 minutes locks this email
             self::fail('TOO_MANY_ATTEMPTS', 'Too many failed attempts. Try again in ' . LoginAttempt::WINDOW_MINUTES . ' minutes.', 429);
         }
 
@@ -204,24 +207,24 @@ final class AuthController
 
         // Always run one password check, so a missing account takes as long as a wrong password
         self::$dummyHash ??= password_hash('not-a-real-password', PASSWORD_DEFAULT);
-        $passwordOk = password_verify($password, $user['password_hash'] ?? self::$dummyHash);
+        $passwordOk = password_verify($password, $user['password_hash'] ?? self::$dummyHash);   // password_verify hashes the typed password with the stored salt and compares
 
         if (!$user || !$passwordOk) {
-            LoginAttempt::record($email, $ip, false);
-            self::fail('INVALID_CREDENTIALS', 'Incorrect email or password.', 401);
+            LoginAttempt::record($email, $ip, false);   // count the failure
+            self::fail('INVALID_CREDENTIALS', 'Incorrect email or password.', 401);   // same message for unknown email and wrong password, so attackers can't find out which emails exist
         }
 
-        if ($user['status'] !== 'active') {
+        if ($user['status'] !== 'active') {   // suspended by the admin
             self::fail('ACCOUNT_SUSPENDED', 'This account is suspended. Contact the admin.', 403);
         }
-        if ($user['email_verified_at'] === null) {
+        if ($user['email_verified_at'] === null) {   // signed up but never typed the code
             self::fail('EMAIL_NOT_VERIFIED', 'Please verify your email first. We can send you a new code.', 403);
         }
 
         LoginAttempt::record($email, $ip, true);
-        LoginAttempt::clearFailures($email);
+        LoginAttempt::clearFailures($email);   // success: reset the wrong-password counter
 
-        if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
+        if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {   // PHP got a stronger default algorithm? Re-hash with it now that we know the password
             User::updatePasswordHash((int) $user['id'], password_hash($password, PASSWORD_DEFAULT));
         }
 
@@ -243,7 +246,7 @@ final class AuthController
     {
         $user = \Session::user();
         RememberMeService::forget($user ? (int) $user['id'] : null); // otherwise the cookie would log them straight back in
-        \Session::destroy();
+        \Session::destroy();   // delete session data + the session cookie
         Response::success(['message' => 'Logged out.']);
     }
 
@@ -266,7 +269,7 @@ final class AuthController
         }
 
         $user = User::findByEmail($email);
-        if ($user && $user['email_verified_at'] !== null && $user['status'] === 'active') {
+        if ($user && $user['email_verified_at'] !== null && $user['status'] === 'active') {   // only real, active accounts get a code, but the reply below is the same for everyone
             $id = (int) $user['id'];
             if (VerificationService::secondsUntilResend($id, 'password_reset') === 0) {
                 self::sendNewCode($id, $email, (string) $user['full_name'], 'password_reset');
@@ -311,7 +314,7 @@ final class AuthController
         }
 
         $id     = (int) $user['id'];
-        $result = VerificationService::verify($id, $email, 'password_reset', $code);
+        $result = VerificationService::verify($id, $email, 'password_reset', $code);   // same code rules as sign-up: hashed, 10 min, 5 tries
         switch ($result['status']) {
             case 'invalid':
                 $left = $result['remaining'];
@@ -325,7 +328,7 @@ final class AuthController
                 break;
         }
 
-        User::updatePasswordHash($id, password_hash($password, PASSWORD_DEFAULT));
+        User::updatePasswordHash($id, password_hash($password, PASSWORD_DEFAULT));   // save the NEW password, hashed
         User::setRememberTokenHash($id, null);   // a stolen "remember me" cookie stops working
         LoginAttempt::clearFailures($email);     // they may have been locked out by failed tries
 
@@ -337,7 +340,7 @@ final class AuthController
     /** GET /auth/me: who am I? Re-reads the database so a suspension or role change applies at once. */
     public static function me(): void
     {
-        $sessionUser = \AuthMiddleware::requireLogin();
+        $sessionUser = \AuthMiddleware::requireLogin();   // 401 if nobody is logged in
         $row = User::findById((int) $sessionUser['id']);
 
         if (!$row || $row['status'] !== 'active') {
@@ -349,6 +352,7 @@ final class AuthController
 
     // ------------------------------------------------------------ helpers
 
+    // Make a code (stored as a hash) and email it. If the email fails, undo so the user can retry.
     private static function sendNewCode(int $userId, string $email, string $name, string $purpose): void
     {
         $code = VerificationService::issue($userId, $email, $purpose);
@@ -366,7 +370,7 @@ final class AuthController
             'name'         => $row['full_name'],
             'email'        => $row['email'],
             'phone'        => $row['phone'],
-            'role'         => User::effectiveRole((int) $row['id'], (string) $row['role']),
+            'role'         => User::effectiveRole((int) $row['id'], (string) $row['role']),   // admin / vendor / provider / user, worked out on the server
             'account_type' => $row['account_type'],
         ];
     }
@@ -374,16 +378,17 @@ final class AuthController
     /** JSON body first, normal form fields as the fallback. */
     private static function body(): array
     {
-        $raw = file_get_contents('php://input');
+        $raw = file_get_contents('php://input');   // raw request body (the JSON sent by fetch)
         if ($raw !== false && $raw !== '') {
             $json = json_decode($raw, true);
             if (is_array($json)) {
                 return $json;
             }
         }
-        return $_POST;
+        return $_POST;   // normal HTML form fields
     }
 
+    // Stop here (403) unless the request carries this session's CSRF token.
     private static function guardCsrf(array $body): void
     {
         if (!Csrf::verify($body)) {
@@ -391,16 +396,17 @@ final class AuthController
         }
     }
 
+    // Send an error in the agreed shape { success:false, error:{code, message, fields} } and stop.
     private static function fail(string $code, string $message, int $status, array $fields = []): void
     {
         $error = ['code' => $code, 'message' => $message];
         if ($fields) {
-            $error['fields'] = array_filter($fields, static fn ($v) => $v !== '');
+            $error['fields'] = array_filter($fields, static fn ($v) => $v !== '');   // drop empty messages
         }
         http_response_code($status);
         header('Content-Type: application/json; charset=utf-8');
         header('X-Content-Type-Options: nosniff');
         echo json_encode(['success' => false, 'error' => $error], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        exit;
+        exit;   // stop: nothing after this runs
     }
 }

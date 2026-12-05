@@ -7,6 +7,7 @@
   var text = document.getElementById('apply-status-text');
   var btn = document.getElementById('apply-btn');
 
+  // Hide the form and show where the request stands
   function showStatus(status) {
     var msg = {
       pending:   'Request sent. The admin will review your shop soon. You will get a notification when it is approved.',
@@ -25,14 +26,14 @@
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     UI.fieldErrors(form, null);
-    UI.run(btn, function () { return API.post('/vendor/apply', API.formToJson(form)); }, 'Sending…')
+    UI.run(btn, function () { return API.post('/vendor/apply', API.formToJson(form)); }, 'Sending…')   // send the form as JSON; the server checks every field again
       .then(function () {
         showStatus('pending');
         window.scrollTo({ top: box.getBoundingClientRect().top + window.scrollY - 120, behavior: 'smooth' });
       })
       .catch(function (err) {
-        if (err.fields) UI.fieldErrors(form, err.fields);
-        if (err.code === 'ALREADY_APPLIED') V.boot({ needApproved: false }).then(function (me) { showStatus(me.vendor.status); });
+        if (err.fields) UI.fieldErrors(form, err.fields);   // show the server's messages under the right boxes
+        if (err.code === 'ALREADY_APPLIED') V.boot({ needApproved: false }).then(function (me) { showStatus(me.vendor.status); });   // this page is for people who are NOT vendors yet
       });
   });
 

@@ -3,6 +3,7 @@
 USE campus_platform;
 -- Clear old data, children first. Uses DELETE (not TRUNCATE) so it works even when foreign key
 -- checks are ON, which is phpMyAdmin's default. Then reset the id counters.
+-- DELETE child tables before parent tables, otherwise the foreign keys would refuse
 DELETE FROM reports;
 DELETE FROM reviews;
 DELETE FROM notifications;
@@ -22,6 +23,7 @@ DELETE FROM login_attempts;
 DELETE FROM verification_codes;
 DELETE FROM user_emails;
 DELETE FROM users;
+-- start the id counters from 1 again
 ALTER TABLE reports AUTO_INCREMENT = 1;
 ALTER TABLE reviews AUTO_INCREMENT = 1;
 ALTER TABLE notifications AUTO_INCREMENT = 1;
@@ -43,6 +45,8 @@ ALTER TABLE user_emails AUTO_INCREMENT = 1;
 ALTER TABLE users AUTO_INCREMENT = 1;
 
 -- Users (id 1 admin, 2 Ashesi student, 3 guest, 4-9 vendor owners)
+-- password_hash is a bcrypt hash ($2y$10$...) of "Password123!", never the password itself.
+-- Account 1 is the only admin (role = admin). NOW() = verified right away.
 INSERT INTO users (id, full_name, email, phone, password_hash, account_type, role, status, email_verified_at) VALUES
 (1, 'Admin User', 'admin@campus-platform.test', '0240000001', '$2y$10$24G8vZkOkrd5FLM2tUxuxe5R1RUGP8qaAV42IYm0wgWR83ZFDS8hC', 'ashesi', 'admin', 'active', NOW()),
 (2, 'Ama Mensah', 'ama.mensah@ashesi.edu.gh', '0240000002', '$2y$10$24G8vZkOkrd5FLM2tUxuxe5R1RUGP8qaAV42IYm0wgWR83ZFDS8hC', 'ashesi', 'user', 'active', NOW()),
@@ -54,6 +58,7 @@ INSERT INTO users (id, full_name, email, phone, password_hash, account_type, rol
 (8, 'Kente Corner Owner', 'vendor5@campus-platform.test', '0240000008', '$2y$10$24G8vZkOkrd5FLM2tUxuxe5R1RUGP8qaAV42IYm0wgWR83ZFDS8hC', 'guest', 'user', 'active', NOW()),
 (9, 'Gadget Hub Owner', 'vendor6@campus-platform.test', '0240000009', '$2y$10$24G8vZkOkrd5FLM2tUxuxe5R1RUGP8qaAV42IYm0wgWR83ZFDS8hC', 'guest', 'user', 'active', NOW());
 
+-- Ama's Ashesi email, already verified
 INSERT INTO user_emails (user_id, email, is_ashesi, verified_at) VALUES
 (2, 'ama.mensah@ashesi.edu.gh', 1, NOW());
 
@@ -172,6 +177,7 @@ JOIN (
 WHERE NOT EXISTS (SELECT 1 FROM item_images x WHERE x.item_id = i.id);
 
 -- Services and providers (match the sample data in app/Views/Resources)
+-- the four campus services students can book
 INSERT INTO resource_services (id, name, description) VALUES
 (1, 'Academic Advising', 'Get guidance on your courses and academic progress.'),
 (2, 'Peer Tutoring', 'Receive academic assistance from peer tutors.'),
@@ -187,6 +193,7 @@ INSERT INTO providers (id, service_id, name) VALUES
 (6, 4, 'Writing Centre Tutor A');
 
 -- Time slots: the next 7 days from the day you import, 3 per provider per day
+-- DATE_ADD(CURDATE(), INTERVAL 1 DAY) = tomorrow, so the slots are always in the future when you import
 INSERT INTO time_slots (provider_id, slot_date, start_time, end_time) VALUES
 (1, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '09:00:00', '09:50:00'),
 (1, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '11:00:00', '11:50:00'),

@@ -71,7 +71,7 @@
 }
 
 .reschedule-header h1 {
-    font-size: clamp(26px, 4vw, 38px);
+    font-size: clamp(26px, 4vw, 38px);   /* clamp(min, preferred, max): grows with the screen but stays between min and max */
     font-weight: 700;
     margin: 0 0 12px;
     line-height: 1.3;
@@ -85,7 +85,7 @@
 }
 
 .reschedule-header-actions {
-    display: flex;
+    display: flex;   /* flexbox: lines children up in a row (or column) */
     justify-content: center;
     margin-top: 25px;
 }
@@ -146,6 +146,7 @@
 
 .reschedule-container button:focus-visible,
 .reschedule-container a:focus-visible,
+/* accessibility: clear outline when moving around with the keyboard */
 .reschedule-container select:focus-visible {
     outline: 3px solid #d45b5d;
     outline-offset: 4px;
@@ -214,7 +215,7 @@
 ========================================== */
 
 .current-appointment-grid {
-    display: grid;
+    display: grid;   /* grid layout: places children in rows and columns */
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
 }
@@ -334,7 +335,7 @@
     background: rgba(128, 128, 128, 0.08);
     color: inherit;
     cursor: pointer;
-    transition: background 0.2s ease;
+    transition: background 0.2s ease;   /* smooth change instead of a jump */
 }
 
 .reschedule-calendar-arrow:hover:not(:disabled) {
@@ -753,6 +754,7 @@
    RESPONSIVE DESIGN
 ========================================== */
 
+/* responsive: the rules inside only apply on screens 1000px wide or less (smaller screens) */
 @media (max-width: 1000px) {
 
     .reschedule-container {
@@ -769,6 +771,7 @@
 
 }
 
+/* responsive: the rules inside only apply on screens 650px wide or less (smaller screens) */
 @media (max-width: 650px) {
 
     .reschedule-container {
@@ -864,6 +867,7 @@
 
 }
 
+/* responsive: the rules inside only apply on screens 360px wide or less (smaller screens) */
 @media (max-width: 360px) {
 
     .reschedule-time-slots {
@@ -876,6 +880,7 @@
 
 }
 
+/* accessibility: less movement for people who turned off animations */
 @media (prefers-reduced-motion: reduce) {
 
     .reschedule-container *,

@@ -8,12 +8,16 @@ use App\Core\Database;
 use App\Core\Env;
 use Throwable;
 
+// Person 5: emails about campus-resource bookings (confirmation, 24-hour reminder, reschedule).
+// Rule from the plan: booking emails go ONLY to a verified @ashesi.edu.gh address.
 final class BookingMailService
 {
     // ==========================================
     // VERIFIED ASHESI EMAIL
     // ==========================================
 
+    // Find where to send booking emails: the account email if it is a verified Ashesi one,
+    // otherwise a verified Ashesi email the user linked later. null = no safe address.
     private static function getVerifiedAshesiEmail(
         int $userId
     ): ?string {
@@ -29,11 +33,12 @@ final class BookingMailService
              AND email_verified_at IS NOT NULL"
         );
 
+        // 1st try: the main account email (must be Ashesi, active and verified)
         $stmt->execute([$userId]);
 
         $email = $stmt->fetchColumn();
 
-        if ($email && self::isAshesiEmail($email)) {
+        if ($email && self::isAshesiEmail($email)) {   // double-check the domain, not just the account_type column
             return $email;
         }
 
@@ -50,6 +55,7 @@ final class BookingMailService
              LIMIT 1"
         );
 
+        // 2nd try: the newest verified Ashesi email linked to this account
         $stmt->execute([$userId]);
 
         $email = $stmt->fetchColumn();
@@ -61,16 +67,17 @@ final class BookingMailService
         return null;
     }
 
+    // True if the email ends in @ashesi.edu.gh (or a subdomain), same rule as User::accountTypeFor().
     private static function isAshesiEmail(
         string $email
     ): bool {
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {   // not even a valid email address
             return false;
         }
 
         $domain = strtolower(
-            substr(strrchr($email, '@'), 1)
+            substr(strrchr($email, '@'), 1)   // text after the last @
         );
 
         $ashesiDomain = strtolower(
@@ -88,6 +95,9 @@ final class BookingMailService
     // RETRIEVE BOOKING INFORMATION
     // ==========================================
 
+    // Load everything the email needs about one booking with JOINs:
+    // booking -> student (users) -> time slot -> provider -> service.
+    // Only confirmed, future bookings of active users count (no emails for past or cancelled ones).
     private static function getBookingDetails(
         int $bookingId
     ): ?array {
@@ -134,13 +144,14 @@ final class BookingMailService
 
         $stmt->execute([$bookingId]);
 
-        return $stmt->fetch() ?: null;
+        return $stmt->fetch() ?: null;   // null = no such upcoming confirmed booking
     }
 
     // ==========================================
     // HTML ESCAPING AND DATE FORMATTING
     // ==========================================
 
+    // Make text safe to put inside HTML (stops XSS: <script> becomes &lt;script&gt;).
     private static function escapeHtml(
         string $value
     ): string {
@@ -152,6 +163,7 @@ final class BookingMailService
         );
     }
 
+    // '2026-12-05' -> 'Saturday, December 5, 2026'
     private static function formatDate(
         string $date
     ): string {
@@ -162,6 +174,7 @@ final class BookingMailService
         );
     }
 
+    // '14:30:00' -> '2:30 PM'
     private static function formatTime(
         string $time
     ): string {
@@ -176,6 +189,7 @@ final class BookingMailService
     // BOOKING CONFIRMATION EMAIL
     // ==========================================
 
+    // Called right after a booking is made.
     public static function sendConfirmation(
         int $bookingId
     ): bool {
@@ -190,6 +204,7 @@ final class BookingMailService
     // APPOINTMENT REMINDER EMAIL
     // ==========================================
 
+    // Called by the reminder script about 24 hours before the appointment.
     public static function sendReminder(
         int $bookingId
     ): bool {
@@ -204,6 +219,7 @@ final class BookingMailService
     // RESCHEDULING CONFIRMATION EMAIL
     // ==========================================
 
+    // Called after a reschedule; shows the old time and the new time.
     public static function sendReschedulingConfirmation(
         int $bookingId,
         array $previousAppointment,
@@ -222,6 +238,8 @@ final class BookingMailService
     // BUILD BOOKING NOTIFICATION
     // ==========================================
 
+    // Shared builder for all 3 emails. $type picks the subject and wording.
+    // Returns true/false and never throws, so an email problem never undoes a booking.
     private static function sendBookingNotification(
         int $bookingId,
         string $type,
@@ -235,10 +253,11 @@ final class BookingMailService
                 $bookingId
             );
 
-            if (!$booking) {
+            if (!$booking) {   // cancelled, in the past, or not found: send nothing
                 return false;
             }
 
+            // only send to a verified Ashesi address
             $email = self::getVerifiedAshesiEmail(
                 (int) $booking['user_id']
             );
@@ -278,7 +297,7 @@ final class BookingMailService
             // REMINDER NOTIFICATION
             // ======================================
 
-            if ($type === 'reminder') {
+            if ($type === 'reminder') {   // which email are we writing?
 
                 $subject =
                     'Campus Platform - Appointment Reminder';
@@ -315,6 +334,7 @@ final class BookingMailService
                     }
                 }
 
+                // safety check: the booking must now point at the NEW slot
                 // Avoid sending an outdated notification
                 // if another rescheduling operation occurred.
 
@@ -432,6 +452,7 @@ HTML;
             // PLAIN-TEXT EMAIL
             // ======================================
 
+            // plain-text version for mail apps that don't show HTML
             $text =
                 "Hi {$name},\n\n"
                 . "{$message}\n\n"
@@ -452,6 +473,7 @@ HTML;
             // ESCAPE HTML VALUES
             // ======================================
 
+            // every value put into the HTML is escaped first (names could contain < or >)
             $safeName = self::escapeHtml($name);
             $safeService = self::escapeHtml($service);
             $safeProvider = self::escapeHtml($provider);
@@ -587,6 +609,7 @@ HTML;
 </html>
 HTML;
 
+            // send it (Mailer chooses smtp / brevo / log from .env)
             return self::sendEmail(
                 $email,
                 $name,
@@ -595,7 +618,7 @@ HTML;
                 $text
             );
 
-        } catch (Throwable $e) {
+        } catch (Throwable $e) {   // any error: log it and return false instead of crashing the booking
 
             error_log(
                 'BookingMailService error for booking '
@@ -610,6 +633,7 @@ HTML;
     // EMAIL DELIVERY (shared Mailer: smtp | brevo | log, chosen in .env)
     // ==========================================
 
+    // One place that actually sends, using the shared Mailer.
     private static function sendEmail(
         string $to,
         string $name,

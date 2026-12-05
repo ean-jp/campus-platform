@@ -1,5 +1,7 @@
 <?php
 
+// VIEW (template) for the booking page. ResourceController::bookingPage() checks access, loads $service,
+// then "require"s this file. Text from the database is escaped with htmlspecialchars before it is printed (stops XSS).
 $serviceId = (int) $service['id'];
 
 $serviceName = htmlspecialchars(
@@ -49,6 +51,7 @@ $serviceDescription = htmlspecialchars(
 
 <body class="resources-page">
 
+    <!-- data-* attributes pass values from PHP to booking-calendar.js (read with element.dataset) -->
     <main
         class="container page booking-container"
         id="bookingApp"
@@ -418,6 +421,7 @@ $serviceDescription = htmlspecialchars(
 
     </main>
 
+    <!-- the calendar script: loads free slots for the month with fetch() and books one -->
     <script
         src="<?= APP_BASE ?>/assets/js/booking-calendar.js"
         defer
@@ -426,6 +430,7 @@ $serviceDescription = htmlspecialchars(
     <script src="<?= APP_BASE ?>/assets/js/ui.js"></script>
     <script src="<?= APP_BASE ?>/assets/js/api.js"></script>
     <script src="<?= APP_BASE ?>/assets/js/shop-common.js"></script>
+    <!-- shared header/menu from the shop pages -->
     <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 

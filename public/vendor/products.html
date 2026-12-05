@@ -2,10 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- viewport: makes the page fit phone screens (responsive design) -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>My Products · Campus Platform</title>
     <link rel="icon" href="../assets/images/ashesi-logo.png">
+  <!-- web fonts from Google Fonts -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Poppins:wght@400;500;600&display=swap">
+  <!-- styles.css = the shared design kit (colours, buttons, forms) used by every page -->
   <link rel="stylesheet" href="../assets/css/styles.css">
   <link rel="stylesheet" href="../assets/css/vendor.css">
 </head>
@@ -43,6 +46,7 @@
     </div>
 
     <!-- Search + filters: vendor/products.js reloads the grid from GET /api/v1/vendor/items -->
+    <!-- search form: method="get" puts the search in the address (?q=...); vendor/products.js handles it without a reload -->
     <form id="product-filters" action="products.html" method="get" role="search">
       <div class="v-search">
         <i class="v-ic v-ic-search" aria-hidden="true"></i>
@@ -68,6 +72,7 @@
     <div class="v-pgrid" id="product-grid" aria-live="polite"></div>
   </main>
 
+  <!-- bottom menu, shown only on phones (CSS hides it on big screens) -->
   <nav class="bottom-nav" aria-label="Vendor menu">
     <div class="items">
       <a href="index.html"><i class="v-ic v-ic-home" aria-hidden="true"></i>Home</a>
@@ -78,6 +83,7 @@
     </div>
   </nav>
 
+  <!-- scripts load at the end so the HTML is ready first; ui.js and api.js (helpers) must come before the page's own script -->
   <script src="../assets/js/ui.js"></script>
   <script src="../assets/js/api.js"></script>
   <script src="../assets/js/vendor/common.js"></script>

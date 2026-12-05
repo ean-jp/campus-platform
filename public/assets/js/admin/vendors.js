@@ -6,7 +6,7 @@
 A.boot('vendors', function (app) {
   'use strict';
   var el = A.el;
-  var status = A.params().status || 'pending';
+  var status = A.params().status || 'pending';   // which tab, from ?status=
 
   app.appendChild(A.head('Vendor requests', 'Students and staff who want to sell on the marketplace. Approving opens their vendor dashboard.'));
   var tabsBox = el('div'), list = el('div', { class: 'a-cards' });
@@ -25,6 +25,7 @@ A.boot('vendors', function (app) {
     suspended: ['Suspend this shop?', 'Their products stop showing in the shop until you re-activate them.', 'Suspend', true]
   };
 
+  // Get the shops for this tab (with the counts for every tab)
   function load() {
     A.setParams({ status: status === 'pending' ? '' : status });
     UI.loading(list);
@@ -48,6 +49,7 @@ A.boot('vendors', function (app) {
     }, function (err) { UI.empty(list, 'Could not load vendor requests', err.message); });
   }
 
+  // One shop card; buttons come from v.next_steps (what the SERVER allows)
   function card(v) {
     var acts = el('div', { class: 'acts' });
     (v.next_steps || []).forEach(function (to) {
@@ -73,6 +75,7 @@ A.boot('vendors', function (app) {
       acts);
   }
 
+  // Ask "Are you sure?", then POST the new status
   function change(v, to, btn) {
     var q = ASK[to];
     A.confirm({ title: q[0], text: v.shop_name + ': ' + q[1], ok: q[2], danger: q[3] }).then(function (yes) {
@@ -84,7 +87,7 @@ A.boot('vendors', function (app) {
         A.refreshCounts();
         load();
       }, function (err) {
-        if (err.status === 409) load();   // someone else already changed it: show the fresh list
+        if (err.status === 409) load();   // someone else already changed it: show the fresh list   // 409 = someone already changed it: reload the list
       });
     });
   }

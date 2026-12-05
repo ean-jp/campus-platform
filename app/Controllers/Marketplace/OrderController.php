@@ -14,6 +14,7 @@ use Throwable;
 /** The buyer's own orders: history, tracking, and cancelling before the vendor starts preparing. */
 final class OrderController
 {
+    // The order steps in order, used to draw the tracking timeline
     private const STEPS = [
         'received'  => 'Order received',
         'preparing' => 'Being prepared',
@@ -28,11 +29,11 @@ final class OrderController
         $db   = Database::connection();
         [$page, $perPage, $offset] = Input::paging($_GET, 10, 50);
 
-        $where  = 'o.user_id = :uid';
+        $where  = 'o.user_id = :uid';   // only THIS buyer's orders
         $params = ['uid' => $user['id']];
         $status = $_GET['status'] ?? '';
         if ($status !== '') {
-            if (!in_array($status, ['received', 'preparing', 'ready', 'completed', 'cancelled'], true)) {
+            if (!in_array($status, ['received', 'preparing', 'ready', 'completed', 'cancelled'], true)) {   // whitelist the filter value
                 Response::error('Unknown status', 422);
             }
             $where .= ' AND o.status = :st';
@@ -61,7 +62,7 @@ final class OrderController
             'id' => (int)$r['id'], 'status' => $r['status'], 'total' => (float)$r['total'], 'fulfilment' => $r['fulfilment'],
             'created_at' => $r['created_at'], 'item_count' => (int)$r['item_count'], 'summary' => $r['first_item'],
             'vendor' => ['id' => (int)$r['vendor_id'], 'shop_name' => $r['shop_name']],
-            'can_cancel' => $r['status'] === 'received',
+            'can_cancel' => $r['status'] === 'received',   // the page shows Cancel only when this is true
         ], $stmt->fetchAll());
 
         Response::success($rows, 200, ['page' => $page, 'per_page' => $perPage, 'total' => $total, 'total_pages' => (int)ceil($total / $perPage)]);
@@ -71,7 +72,7 @@ final class OrderController
     public static function show(array $p): void
     {
         $user = CurrentUser::require();
-        Response::success(self::load(Database::connection(), (int)$p['id'], (int)$user['id']));
+        Response::success(self::load(Database::connection(), (int)$p['id'], (int)$user['id']));   // load() checks the order belongs to this user
     }
 
     /** POST /api/v1/orders/{id}/cancel: allowed only while the status is still "received". Gives the stock back. */
@@ -81,16 +82,16 @@ final class OrderController
         $db   = Database::connection();
         $id   = (int)$p['id'];
 
-        $db->beginTransaction();
+        $db->beginTransaction();   // cancel + give stock back + notify: all together
         try {
-            $s = $db->prepare('SELECT id, status, vendor_id FROM orders WHERE id = ? AND user_id = ? FOR UPDATE');
+            $s = $db->prepare('SELECT id, status, vendor_id FROM orders WHERE id = ? AND user_id = ? FOR UPDATE');   // their own order only; row locked so the vendor can't change it at the same moment
             $s->execute([$id, $user['id']]);
             $o = $s->fetch();
             if (!$o) {
                 $db->rollBack();
                 Response::error('Order not found', 404);
             }
-            if ($o['status'] !== 'received') {
+            if ($o['status'] !== 'received') {   // once the vendor starts preparing, it's too late to cancel
                 $db->rollBack();
                 Response::error($o['status'] === 'cancelled'
                     ? 'This order is already cancelled'
@@ -98,7 +99,7 @@ final class OrderController
             }
 
             $db->prepare("UPDATE orders SET status = 'cancelled' WHERE id = ?")->execute([$id]);
-            $db->prepare('UPDATE items i JOIN order_items oi ON oi.item_id = i.id SET i.stock = i.stock + oi.quantity WHERE oi.order_id = ?')->execute([$id]);
+            $db->prepare('UPDATE items i JOIN order_items oi ON oi.item_id = i.id SET i.stock = i.stock + oi.quantity WHERE oi.order_id = ?')->execute([$id]);   // put the stock back for every product in the order
 
             $owner = $db->prepare('SELECT user_id FROM vendors WHERE id = ?');
             $owner->execute([$o['vendor_id']]);
@@ -119,7 +120,7 @@ final class OrderController
     {
         $s = $db->prepare(
             'SELECT o.*, v.id AS vendor_id, v.shop_name, v.phone AS vendor_phone
-             FROM orders o JOIN vendors v ON v.id = o.vendor_id WHERE o.id = ? AND o.user_id = ?'
+             FROM orders o JOIN vendors v ON v.id = o.vendor_id WHERE o.id = ? AND o.user_id = ?'   // someone else's order id gives 404, never their data
         );
         $s->execute([$orderId, $userId]);
         $o = $s->fetch();
@@ -133,16 +134,17 @@ final class OrderController
             'quantity' => (int)$r['quantity'], 'line_total' => Support::money(Support::cents($r['unit_price']) * (int)$r['quantity']),
         ], $l->fetchAll());
 
+        // Build the tracking steps: done (already passed), current, todo (not reached yet)
         $timeline = [];
         if ($o['status'] === 'cancelled') {
             $timeline[] = ['status' => 'cancelled', 'label' => 'Cancelled', 'state' => 'current'];
         } else {
-            $reached = true;
+            $reached = true;   // steps before the current one are "done"
             foreach (self::STEPS as $key => $label) {
                 $isCurrent = $key === $o['status'];
                 $timeline[] = ['status' => $key, 'label' => $label, 'state' => $reached ? ($isCurrent ? 'current' : 'done') : 'todo'];
                 if ($isCurrent) {
-                    $reached = false;
+                    $reached = false;   // everything after the current step is "todo"
                 }
             }
         }

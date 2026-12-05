@@ -12,17 +12,21 @@ use DateTimeImmutable;
 require_once BASE_PATH . '/app/Core/Session.php';
 require_once BASE_PATH . '/app/Middleware/AuthMiddleware.php';
 
+// Person 5 - Campus Resources: services, providers, free time slots and the monthly calendar.
+// Rule: ONLY verified Ashesi accounts may use Campus Resources. Guests are blocked on the server,
+// even if they type the link, because every function below starts with an access check.
 final class ResourceController
 {
     // ==========================================
     // API ACCESS PROTECTION
     // ==========================================
 
+    // For JSON API calls: stop with 401/403 unless this is an active, verified Ashesi account.
     private static function requireEligibleUser(): void
     {
-        $user = \requireAshesi();
+        $user = \requireAshesi();   // 401 if not logged in, 403 if a guest account
 
-        $account = User::findById((int) $user['id']);
+        $account = User::findById((int) $user['id']);   // re-read from the database (never trust old session data)
 
         if (
             !$account ||
@@ -41,6 +45,8 @@ final class ResourceController
     // PAGE ACCESS PROTECTION
     // ==========================================
 
+    // For HTML pages: not logged in -> send to the login page (and come back here after, via ?next=);
+    // logged in but not a verified Ashesi account -> show an "Access Restricted" page.
     private static function requireEligiblePageUser(
         string $next
     ): void {
@@ -49,9 +55,9 @@ final class ResourceController
 
         if (!$user || empty($user['id'])) {
 
-            header(
+            header(   // Location header = redirect the browser
                 'Location: ' . APP_BASE . '/login.html?next=' .
-                rawurlencode($next)
+                rawurlencode($next)   // encode the address so it is safe inside the URL
             );
 
             exit;
@@ -76,10 +82,10 @@ final class ResourceController
             empty($account['email_verified_at'])
         ) {
 
-            http_response_code(403);
+            http_response_code(403);   // 403 = Forbidden
 
             header('Content-Type: text/html; charset=UTF-8');
-            header('Cache-Control: no-store');
+            header('Cache-Control: no-store');   // don't let the browser cache a private page
 
             echo '<!DOCTYPE html>
             <html lang="en">
@@ -109,6 +115,7 @@ final class ResourceController
     // SERVICES
     // ==========================================
 
+    // Active services, e.g. Counselling, Peer Tutoring (prepared statement).
     private static function getServices(): array
     {
         $db = Database::connection();
@@ -125,6 +132,7 @@ final class ResourceController
         return $stmt->fetchAll();
     }
 
+    // GET /api/v1/resources/services (JSON)
     public static function services(array $params): void
     {
         self::requireEligibleUser();
@@ -132,13 +140,14 @@ final class ResourceController
         Response::success(self::getServices());
     }
 
+    // GET /resources: the services page (HTML made by a PHP view file).
     public static function servicesPage(array $params): void
     {
         self::requireEligiblePageUser(APP_BASE . '/resources');
 
         $services = self::getServices();
 
-        require BASE_PATH . '/app/Views/Resources/services.php';
+        require BASE_PATH . '/app/Views/Resources/services.php';   // the view uses $services to draw the page
     }
 
     public static function bookingPage(array $params): void
@@ -147,7 +156,7 @@ final class ResourceController
 
     $serviceId = filter_var(
         $params['id'] ?? null,
-        FILTER_VALIDATE_INT,
+        FILTER_VALIDATE_INT,   // only a whole number of at least 1 is accepted as an id
         ['options' => ['min_range' => 1]]
     );
 
@@ -183,6 +192,7 @@ final class ResourceController
     // PROVIDERS
     // ==========================================
 
+    // One active service, or null.
     private static function getService(int $serviceId): ?array
     {
         $db = Database::connection();
@@ -201,6 +211,7 @@ final class ResourceController
         return $service ?: null;
     }
 
+    // Active providers who work for one service.
     private static function getProviders(int $serviceId): array
     {
         $db = Database::connection();
@@ -218,6 +229,7 @@ final class ResourceController
         return $stmt->fetchAll();
     }
 
+    // GET /api/v1/resources/services/{id}/providers (JSON)
     public static function providers(array $params): void
     {
         self::requireEligibleUser();
@@ -243,6 +255,7 @@ final class ResourceController
         );
     }
 
+    // GET /resources/services/{id}/providers (HTML page)
     public static function providersPage(array $params): void
     {
         $serviceId = filter_var(
@@ -276,7 +289,7 @@ final class ResourceController
         $selectedService = $service['name'];
         $filteredProviders = $providers;
 
-        foreach ($filteredProviders as &$provider) {
+        foreach ($filteredProviders as &$provider) {   // & = change each provider in place
             $provider['service'] = $selectedService;
         }
 
@@ -290,6 +303,7 @@ final class ResourceController
     // APPOINTMENT SLOTS
     // ==========================================
 
+    // One active provider with its service name (JOIN), or null.
     private static function getProvider(int $providerId): ?array
     {
         $db = Database::connection();
@@ -312,6 +326,7 @@ final class ResourceController
         return $provider ?: null;
     }
 
+    // Free future slots of one provider: is_booked = 0 and the start is after NOW().
     private static function getAvailableSlots(
         int $providerId
     ): array {
@@ -333,6 +348,7 @@ final class ResourceController
         return $stmt->fetchAll();
     }
 
+    // GET /api/v1/resources/providers/{id}/slots (JSON)
     public static function slots(array $params): void
     {
         self::requireEligibleUser();
@@ -358,6 +374,7 @@ final class ResourceController
         );
     }
 
+    // GET /resources/providers/{id}/slots (HTML page)
     public static function slotsPage(array $params): void
     {
         $providerId = filter_var(
@@ -393,7 +410,7 @@ final class ResourceController
         $groupedSlots = [];
 
         foreach ($availableSlots as $slot) {
-            $groupedSlots[$slot['slot_date']][] = $slot;
+            $groupedSlots[$slot['slot_date']][] = $slot;   // group the slots by day for the page
         }
 
         require BASE_PATH .
@@ -404,6 +421,8 @@ final class ResourceController
     // MONTHLY SERVICE AVAILABILITY
     // ==========================================
 
+    // GET /api/v1/resources/services/{id}/availability?month=YYYY-MM[&provider_id=]
+    // Free slots for one month, grouped by day, for the booking calendar.
     public static function monthlyAvailability(
         array $params
     ): void {
@@ -437,7 +456,7 @@ final class ResourceController
         if (
             !is_string($month) ||
             !preg_match(
-                '/^\d{4}-(0[1-9]|1[0-2])$/D',
+                '/^\d{4}-(0[1-9]|1[0-2])$/D',   // regex: 4-digit year, dash, month 01-12
                 $month
             )
         ) {
@@ -448,7 +467,7 @@ final class ResourceController
         }
 
         $monthStart = DateTimeImmutable::createFromFormat(
-            '!Y-m',
+            '!Y-m',   // ! resets the day and time, so this is the 1st of the month at 00:00
             $month
         );
 
@@ -496,7 +515,7 @@ final class ResourceController
 
             if (
                 $provider === null ||
-                (int) $provider['service_id'] !== $serviceId
+                (int) $provider['service_id'] !== $serviceId   // the provider must belong to THIS service
             ) {
                 Response::error(
                     'Provider not found for this service',
@@ -538,6 +557,7 @@ final class ResourceController
             ) > NOW()
         ";
 
+        // values for the ? placeholders, in order
         $values = [
             $serviceId,
             $startDate,
@@ -549,7 +569,7 @@ final class ResourceController
 
         if ($providerId !== null) {
 
-            $sql .= " AND p.id = ?";
+            $sql .= " AND p.id = ?";   // extra filter added safely: still a ? placeholder
 
             $values[] = $providerId;
         }
@@ -597,7 +617,7 @@ final class ResourceController
             'first_day_of_week' => (int) $monthStart->format('w'),
             'provider_id' => $providerId,
             'available_dates' => array_keys($availability),
-            'availability' => (object) $availability,
+            'availability' => (object) $availability,   // (object) makes it a JSON {} even when empty, instead of []
             'total_slots' => count($slots)
         ]);
     }

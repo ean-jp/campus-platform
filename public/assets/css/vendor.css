@@ -28,7 +28,9 @@
 }
 
 /* dark mode: follows the kit (system setting or the theme cookie) */
+/* follows the phone/computer dark-mode setting */
 @media (prefers-color-scheme: dark) {
+  /* CSS variables (custom properties): set once here, used everywhere as var(--name). Change one value to restyle the whole site. */
   :root:not([data-theme="light"]) .v-vendor {
     --v-red: #d0494b; --v-red-hover: #e05a5c; --v-red-soft: #2c1617;
     --v-ink: #f5f5f5; --v-mut: #a8a8b0;
@@ -37,6 +39,7 @@
     --v-shadow-hover: 0 18px 40px rgba(0, 0, 0, .7);
   }
 }
+/* dark mode: the same variables with darker colours (UI.toggleTheme sets data-theme on <html>) */
 :root[data-theme="dark"] .v-vendor {
   --v-red: #d0494b; --v-red-hover: #e05a5c; --v-red-soft: #2c1617;
   --v-ink: #f5f5f5; --v-mut: #a8a8b0;
@@ -132,7 +135,7 @@ body.v-vendor { background: var(--v-bg); color: var(--v-ink); font-family: var(-
   height: 48px; padding: 0 22px; border-radius: var(--v-r-btn);
   font: 700 15px/1 var(--v-font); white-space: nowrap; cursor: pointer;
   border: 1.5px solid transparent; text-decoration: none;
-  transition: transform .15s, box-shadow .15s, background .15s, border-color .15s;
+  transition: transform .15s, box-shadow .15s, background .15s, border-color .15s;   /* smooth change instead of a jump */
 }
 .v-btn:hover { text-decoration: none; transform: translateY(-1px); }
 .v-btn:active { transform: none; }
@@ -157,7 +160,7 @@ body.v-vendor { background: var(--v-bg); color: var(--v-ink); font-family: var(-
 /* stat / shortcut tile (Figma "category" card) */
 .v-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
 .v-tile {
-  display: flex; align-items: center; gap: 16px; padding: 22px;
+  display: flex; align-items: center; gap: 16px; padding: 22px;   /* flexbox: lines children up in a row (or column) */
   background: var(--v-card); border: 1px solid var(--v-line); border-radius: var(--v-r-card);
   color: var(--v-ink); transition: transform .15s, box-shadow .15s, border-color .15s;
 }
@@ -190,7 +193,7 @@ a.v-tile:hover { text-decoration: none; transform: translateY(-2px); box-shadow:
 .v-pcard-tag.hidden { background: rgba(255, 255, 255, .94); color: #5f5f66; }
 .v-pcard-action {
   position: absolute; top: 12px; right: 12px; width: 42px; height: 42px; border-radius: 50%;
-  display: grid; place-items: center; border: 0; cursor: pointer;
+  display: grid; place-items: center; border: 0; cursor: pointer;   /* grid layout: places children in rows and columns */
   background: rgba(255, 255, 255, .94); color: #000;
 }
 .v-pcard-action:hover { color: var(--v-red); }
@@ -349,15 +352,18 @@ a.v-tile:hover { text-decoration: none; transform: translateY(-2px); box-shadow:
 .v-vendor .bottom-nav .v-ic { width: 22px; height: 22px; }
 
 /* ---------- 16. Smaller screens ---------- */
+/* responsive: the rules inside only apply on screens 1100px wide or less (smaller screens) */
 @media (max-width: 1100px) {
   .v-top-nav a .v-ic { display: none; }
   .v-tiles { grid-template-columns: repeat(2, 1fr); }
   .v-grid, .v-grid.even { grid-template-columns: 1fr; }
 }
+/* responsive: the rules inside only apply on screens 960px wide or less (smaller screens) */
 @media (max-width: 960px) {
   .v-btn-label { display: none; }               /* "+ Add product" becomes "+" */
   .v-top-actions .v-btn { padding: 0 12px; }
 }
+/* responsive: the rules inside only apply on screens 760px wide or less (smaller screens) */
 @media (max-width: 760px) {                     /* same breakpoint as the kit */
   .v-top-nav { display: none; }                 /* kit's .bottom-nav takes over */
   .v-top-bar { height: 64px; padding: 0 16px; gap: 12px; }

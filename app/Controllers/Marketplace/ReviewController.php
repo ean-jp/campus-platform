@@ -21,7 +21,7 @@ final class ReviewController
         $user   = CurrentUser::require();
         $body   = Input::body();
         $itemId = Input::int($body, 'item_id');
-        $rating = Input::int($body, 'rating', null, 1, 5);
+        $rating = Input::int($body, 'rating', null, 1, 5);   // only 1 to 5 stars accepted
         $comment = Input::text($body, 'comment', null, 500);
 
         if ($itemId === null) {
@@ -38,7 +38,7 @@ final class ReviewController
              FROM items i
              JOIN vendors v ON v.id = i.vendor_id
              JOIN users u ON u.id = v.user_id
-             WHERE i.id = ? AND i.status = 'active' AND v.status = 'approved'"
+             WHERE i.id = ? AND i.status = 'active' AND v.status = 'approved'"   // only products on sale from approved shops
         );
         $s->execute([$itemId]);
         $item = $s->fetch();
@@ -57,13 +57,13 @@ final class ReviewController
              WHERE o.user_id = ? AND o.status = 'completed' AND oi.item_id = ?
              LIMIT 1"
         );
-        $bought->execute([$user['id'], $itemId]);
+        $bought->execute([$user['id'], $itemId]);   // did THIS user complete an order with THIS product?
         if (!$bought->fetchColumn()) {
             Response::error('You can only review items from a completed order', 422);
         }
 
         // Prevent duplicate reviews from the same buyer on the same item.
-        $dup = $db->prepare('SELECT 1 FROM reviews WHERE item_id = ? AND user_id = ?');
+        $dup = $db->prepare('SELECT 1 FROM reviews WHERE item_id = ? AND user_id = ?');   // one review per person per product
         $dup->execute([$itemId, $user['id']]);
         if ($dup->fetchColumn()) {
             Response::error('You have already reviewed this item', 409);
@@ -96,7 +96,7 @@ final class ReviewController
         }
 
         // Recompute the item's updated average rating and total review count.
-        $agg = $db->prepare('SELECT ROUND(AVG(rating), 1) AS avg, COUNT(*) AS n FROM reviews WHERE item_id = ?');
+        $agg = $db->prepare('SELECT ROUND(AVG(rating), 1) AS avg, COUNT(*) AS n FROM reviews WHERE item_id = ?');   // AVG and COUNT are SQL aggregate functions: e.g. 4.3 stars from 12 reviews
         $agg->execute([$itemId]);
         $a = $agg->fetch();
 

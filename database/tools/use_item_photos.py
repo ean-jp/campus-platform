@@ -23,6 +23,7 @@ DEMO_IDS = [101, 102, 103, 104]
 MAX_BYTES = 2 * 1024 * 1024   # same limit as the vendor upload form
 
 
+# Find the photo file for one product id (any allowed extension), or None
 def pick(item_id):
     for ext in EXTS:
         if os.path.exists(os.path.join(IMG_DIR, f'{item_id}.{ext}')):
@@ -30,16 +31,19 @@ def pick(item_id):
     return None
 
 
+# Read a text file
 def read(p):
     with open(os.path.join(ROOT, p), encoding='utf-8') as f:
         return f.read()
 
 
+# Write a text file
 def write(p, s):
     with open(os.path.join(ROOT, p), 'w', encoding='utf-8', newline='') as f:
         f.write(s)
 
 
+# Build the SQL "INSERT INTO item_images ..." block for these products
 def statement(ids, files):
     rows = ' UNION ALL\n  '.join(f"SELECT {i} AS id, '{PREFIX}{files[i]}' AS p" for i in ids)
     return ("-- Photos live in public/assets/images/items (re-generate this block with database/tools/use_item_photos.py).\n"
@@ -48,9 +52,10 @@ def statement(ids, files):
             "WHERE NOT EXISTS (SELECT 1 FROM item_images x WHERE x.item_id = i.id);\n")
 
 
-BLOCK = re.compile(r"-- Photos[^\n]*\n(?:-- [^\n]*\n)*INSERT INTO item_images.*?\);\n", re.S)
+BLOCK = re.compile(r"-- Photos[^\n]*\n(?:-- [^\n]*\n)*INSERT INTO item_images.*?\);\n", re.S)   # regex that finds the old photo block in the .sql files so it can be replaced
 
 
+# Check every photo, then rewrite the photo blocks in seed.sql and the demo/migration files
 def main():
     files = {}
     for i in SEED_IDS + DEMO_IDS:

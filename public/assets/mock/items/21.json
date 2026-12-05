@@ -7,7 +7,7 @@
     "price": 14,
     "stock": 35,
     "in_stock": true,
-    "image": null,
+    "image": "assets/images/items/21.jpg",
     "category": {
       "id": 2,
       "name": "Snacks & Drinks",
@@ -27,7 +27,13 @@
       "count": 0
     },
     "created_at": "2026-11-25 08:36:40",
-    "images": [],
+    "images": [
+      {
+        "id": 21,
+        "path": "assets/images/items/21.jpg",
+        "alt": "Hot Chocolate"
+      }
+    ],
     "reviews": []
   }
 }

@@ -14,8 +14,10 @@ use App\Services\Shop\Input;
  */
 final class ReviewController
 {
+    /** Validate and store a buyer's item review, then notify and email the vendor. */
     public static function create(): void
     {
+        // Require an authenticated user and validate item_id and rating (1-5).
         $user   = CurrentUser::require();
         $body   = Input::body();
         $itemId = Input::int($body, 'item_id');
@@ -29,11 +31,13 @@ final class ReviewController
             Response::error("'rating' must be a whole number between 1 and 5", 422);
         }
 
+        // Fetch the item and its vendor owner details; block self-reviews.
         $db = Database::connection();
         $s = $db->prepare(
-            "SELECT i.id, v.user_id AS owner
+            "SELECT i.id, i.name AS item_name, v.shop_name, v.user_id AS owner, u.email AS owner_email, u.full_name AS owner_name
              FROM items i
              JOIN vendors v ON v.id = i.vendor_id
+             JOIN users u ON u.id = v.user_id
              WHERE i.id = ? AND i.status = 'active' AND v.status = 'approved'"
         );
         $s->execute([$itemId]);
@@ -45,6 +49,7 @@ final class ReviewController
             Response::error('You cannot review your own listing', 422);
         }
 
+        // Verify the buyer actually completed an order containing this item.
         $bought = $db->prepare(
             "SELECT 1
              FROM orders o
@@ -57,16 +62,40 @@ final class ReviewController
             Response::error('You can only review items from a completed order', 422);
         }
 
+        // Prevent duplicate reviews from the same buyer on the same item.
         $dup = $db->prepare('SELECT 1 FROM reviews WHERE item_id = ? AND user_id = ?');
         $dup->execute([$itemId, $user['id']]);
         if ($dup->fetchColumn()) {
             Response::error('You have already reviewed this item', 409);
         }
 
+        // Persist the review and trigger email + in-app notification to the vendor.
         $db->prepare('INSERT INTO reviews (item_id, user_id, rating, comment) VALUES (?, ?, ?, ?)')
            ->execute([$itemId, $user['id'], $rating, $comment]);
         $reviewId = (int)$db->lastInsertId();
 
+        if ($item && !empty($item['owner_email'])) {
+            $reviewerName = (string) ($user['name'] ?? $user['full_name'] ?? 'A customer');
+            \App\Services\VendorMailService::sendNewReviewToVendor(
+                (string) $item['owner_email'],
+                (string) ($item['owner_name'] ?: 'Vendor'),
+                (string) $item['shop_name'],
+                (string) $item['item_name'],
+                $rating,
+                $comment,
+                $reviewerName
+            );
+
+            $db->prepare('INSERT INTO notifications (user_id, type, message, link) VALUES (?, ?, ?, ?)')
+               ->execute([
+                   $item['owner'],
+                   'new_review',
+                   sprintf('New %d★ rating on %s from %s', $rating, $item['item_name'], $reviewerName),
+                   'index.html'
+               ]);
+        }
+
+        // Recompute the item's updated average rating and total review count.
         $agg = $db->prepare('SELECT ROUND(AVG(rating), 1) AS avg, COUNT(*) AS n FROM reviews WHERE item_id = ?');
         $agg->execute([$itemId]);
         $a = $agg->fetch();

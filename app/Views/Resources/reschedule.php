@@ -49,20 +49,21 @@ $currentEndTime = date(
           href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
 
     <link rel="stylesheet"
-          href="/assets/css/styles.css">
+          href="/campus-platform-fused/public/assets/css/styles.css">
 
     <link rel="stylesheet"
-          href="/assets/css/resources.css">
+          href="/campus-platform-fused/public/assets/css/resources.css">
 
     <link rel="stylesheet"
-          href="/assets/css/reschedule.css">
+          href="/campus-platform-fused/public/assets/css/reschedule.css">
 
+    <link rel="icon" href="/campus-platform-fused/public/assets/images/ashesi-logo.png">
 </head>
 
 <body class="resources-page reschedule-page">
 
 <main
-    class="reschedule-container"
+    class="container page reschedule-container"
     id="rescheduleApp"
     data-booking-id="<?= $bookingId ?>"
     data-service-id="<?= $serviceId ?>"
@@ -79,7 +80,7 @@ $currentEndTime = date(
     <header class="reschedule-header">
 
         <img
-            src="/assets/images/ashesi-logo.png"
+            src="/campus-platform-fused/public/assets/images/ashesi-logo.png"
             alt="Ashesi University"
             class="reschedule-logo"
         >
@@ -96,7 +97,7 @@ $currentEndTime = date(
 
         <div class="reschedule-header-actions">
 
-            <a href="/resources/bookings"
+            <a href="/campus-platform-fused/public/resources/bookings"
                class="reschedule-outline-button">
 
                 &larr; Back to My Bookings
@@ -503,7 +504,7 @@ $currentEndTime = date(
         <div class="reschedule-confirmation-actions">
 
             <a
-                href="/resources/bookings"
+                href="/campus-platform-fused/public/resources/bookings"
                 class="reschedule-outline-button"
             >
 
@@ -549,10 +550,14 @@ $currentEndTime = date(
 </main>
 
 <script
-    src="/assets/js/reschedule-calendar.js"
+    src="/campus-platform-fused/public/assets/js/reschedule-calendar.js"
     defer
 ></script>
 
+    <script src="/campus-platform-fused/public/assets/js/ui.js"></script>
+    <script src="/campus-platform-fused/public/assets/js/api.js"></script>
+    <script src="/campus-platform-fused/public/assets/js/shop-common.js"></script>
+    <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 
 </html>

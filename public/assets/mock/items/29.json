@@ -7,7 +7,7 @@
     "price": 60,
     "stock": 25,
     "in_stock": true,
-    "image": null,
+    "image": "assets/images/items/29.jpg",
     "category": {
       "id": 3,
       "name": "Stationery & Books",
@@ -27,7 +27,13 @@
       "count": 0
     },
     "created_at": "2026-11-25 08:36:40",
-    "images": [],
+    "images": [
+      {
+        "id": 29,
+        "path": "assets/images/items/29.jpg",
+        "alt": "USB Flash Drive 32GB"
+      }
+    ],
     "reviews": []
   }
 }

@@ -7,7 +7,7 @@
     "price": 20,
     "stock": 50,
     "in_stock": true,
-    "image": null,
+    "image": "assets/images/items/7.jpg",
     "category": {
       "id": 1,
       "name": "Food & Meals",
@@ -27,7 +27,13 @@
       "count": 0
     },
     "created_at": "2026-11-25 08:36:40",
-    "images": [],
+    "images": [
+      {
+        "id": 7,
+        "path": "assets/images/items/7.jpg",
+        "alt": "Plain Rice and Stew"
+      }
+    ],
     "reviews": []
   }
 }

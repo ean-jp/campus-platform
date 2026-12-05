@@ -85,25 +85,26 @@ foreach ($bookingHistory as $booking) {
     >
 
     <link rel="stylesheet"
-          href="/assets/css/styles.css">
+          href="/campus-platform-fused/public/assets/css/styles.css">
 
     <link rel="stylesheet"
-          href="/assets/css/my-bookings.css">
+          href="/campus-platform-fused/public/assets/css/my-bookings.css">
 
-    <script src="/assets/js/resources.js" defer></script>
+    <script src="/campus-platform-fused/public/assets/js/resources.js" defer></script>
 
+    <link rel="icon" href="/campus-platform-fused/public/assets/images/ashesi-logo.png">
 </head>
 
 <body class="my-bookings-page">
 
-    <main class="my-bookings-container">
+    <main class="container page my-bookings-container">
 
         <!-- PAGE HEADER -->
 
         <header class="my-bookings-header">
 
             <img
-                src="/assets/images/ashesi-logo.png"
+                src="/campus-platform-fused/public/assets/images/ashesi-logo.png"
                 alt="Ashesi University"
                 class="my-bookings-logo"
             >
@@ -116,12 +117,12 @@ foreach ($bookingHistory as $booking) {
 
             <div class="my-bookings-header-actions">
 
-                <a href="/resources"
+                <a href="/campus-platform-fused/public/resources"
                    class="bookings-outline-button">
                     &larr; Back to Campus Resources
                 </a>
 
-                <a href="/resources"
+                <a href="/campus-platform-fused/public/resources"
                    class="bookings-primary-button">
                     + Book an Appointment
                 </a>
@@ -233,7 +234,7 @@ foreach ($bookingHistory as $booking) {
                         Browse campus resources to make a booking.
                     </p>
 
-                    <a href="/resources"
+                    <a href="/campus-platform-fused/public/resources"
                        class="bookings-primary-button">
                         Book an Appointment
                     </a>
@@ -353,7 +354,7 @@ foreach ($bookingHistory as $booking) {
                                 <?php if ($booking['status'] === 'confirmed'): ?>
 
                                     <a
-                                        href="/resources/bookings/<?= (int) $booking['booking_id'] ?>/reschedule"
+                                        href="/campus-platform-fused/public/resources/bookings/<?= (int) $booking['booking_id'] ?>/reschedule"
                                         class="bookings-primary-button"
                                     >
                                         Reschedule Appointment
@@ -528,6 +529,10 @@ foreach ($bookingHistory as $booking) {
 
     </main>
 
+    <script src="/campus-platform-fused/public/assets/js/ui.js"></script>
+    <script src="/campus-platform-fused/public/assets/js/api.js"></script>
+    <script src="/campus-platform-fused/public/assets/js/shop-common.js"></script>
+    <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 
 </html>

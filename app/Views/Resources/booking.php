@@ -39,17 +39,18 @@ $serviceDescription = htmlspecialchars(
           rel="stylesheet">
 
     <link rel="stylesheet"
-          href="/assets/css/styles.css">
+          href="/campus-platform-fused/public/assets/css/styles.css">
 
     <link rel="stylesheet"
-          href="/assets/css/resources.css">
+          href="/campus-platform-fused/public/assets/css/resources.css">
 
+    <link rel="icon" href="/campus-platform-fused/public/assets/images/ashesi-logo.png">
 </head>
 
 <body class="resources-page">
 
     <main
-        class="booking-container"
+        class="container page booking-container"
         id="bookingApp"
         data-service-id="<?= $serviceId ?>"
         data-service-name="<?= $serviceName ?>"
@@ -60,7 +61,7 @@ $serviceDescription = htmlspecialchars(
         <header class="booking-header">
 
             <img
-                src="/assets/images/ashesi-logo.png"
+                src="/campus-platform-fused/public/assets/images/ashesi-logo.png"
                 alt="Ashesi University"
                 class="booking-logo"
             >
@@ -71,12 +72,12 @@ $serviceDescription = htmlspecialchars(
 
             <div class="booking-header-actions">
 
-                <a href="/resources"
+                <a href="/campus-platform-fused/public/resources"
                    class="my-bookings-link">
                     &larr; Back to Campus Resources
                 </a>
 
-                <a href="/resources/bookings"
+                <a href="/campus-platform-fused/public/resources/bookings"
                    class="my-bookings-link">
                     My Bookings
                 </a>
@@ -93,7 +94,7 @@ $serviceDescription = htmlspecialchars(
 
             <strong><?= $serviceName ?></strong>
 
-            <a href="/resources">
+            <a href="/campus-platform-fused/public/resources">
                 Change Service
             </a>
 
@@ -418,10 +419,14 @@ $serviceDescription = htmlspecialchars(
     </main>
 
     <script
-        src="/assets/js/booking-calendar.js"
+        src="/campus-platform-fused/public/assets/js/booking-calendar.js"
         defer
     ></script>
 
+    <script src="/campus-platform-fused/public/assets/js/ui.js"></script>
+    <script src="/campus-platform-fused/public/assets/js/api.js"></script>
+    <script src="/campus-platform-fused/public/assets/js/shop-common.js"></script>
+    <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 
 </html>

@@ -206,11 +206,11 @@ final class ReschedulingController
 
         if (!$user || empty($user['id'])) {
 
-            $next = '/resources/bookings/' .
+            $next = '/campus-platform-fused/public/resources/bookings/' .
                 $bookingId . '/reschedule';
 
             header(
-                'Location: /login.html?next=' .
+                'Location: /campus-platform-fused/public/login.html?next=' .
                 rawurlencode($next)
             );
 

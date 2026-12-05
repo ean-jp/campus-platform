@@ -17,7 +17,7 @@
         "price": 8,
         "stock": 70,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/12.jpg",
         "category": {
           "id": 2,
           "name": "Snacks & Drinks",
@@ -41,7 +41,7 @@
         "price": 15,
         "stock": 50,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/10.jpg",
         "category": {
           "id": 2,
           "name": "Snacks & Drinks",
@@ -65,7 +65,7 @@
         "price": 5,
         "stock": 80,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/11.jpg",
         "category": {
           "id": 2,
           "name": "Snacks & Drinks",
@@ -89,7 +89,7 @@
         "price": 10,
         "stock": 30,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/16.jpg",
         "category": {
           "id": 2,
           "name": "Snacks & Drinks",
@@ -113,7 +113,7 @@
         "price": 12,
         "stock": 60,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/9.jpg",
         "category": {
           "id": 2,
           "name": "Snacks & Drinks",
@@ -137,7 +137,7 @@
         "price": 4,
         "stock": 100,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/14.jpg",
         "category": {
           "id": 2,
           "name": "Snacks & Drinks",
@@ -161,7 +161,7 @@
         "price": 6,
         "stock": 90,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/15.jpg",
         "category": {
           "id": 2,
           "name": "Snacks & Drinks",
@@ -185,7 +185,7 @@
         "price": 14,
         "stock": 40,
         "in_stock": true,
-        "image": null,
+        "image": "assets/images/items/13.jpg",
         "category": {
           "id": 2,
           "name": "Snacks & Drinks",

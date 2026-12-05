@@ -479,7 +479,7 @@ final class BookingController
         if (!$user || empty($user['id'])) {
 
             header(
-                'Location: /campus-platform-fused/public/login.html?next=/resources/bookings'
+                'Location: /campus-platform-fused/public/login.html?next=/campus-platform-fused/public/resources/bookings'
             );
 
             exit;
@@ -498,7 +498,7 @@ final class BookingController
             \Session::destroy();
 
             header(
-                'Location: /campus-platform-fused/public/login.html?next=/resources/bookings'
+                'Location: /campus-platform-fused/public/login.html?next=/campus-platform-fused/public/resources/bookings'
             );
 
             exit;

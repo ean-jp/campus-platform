@@ -6,6 +6,18 @@ use App\Core\Router;
 
 define('BASE_PATH', dirname(__DIR__));
 
+// All dates are kept in UTC (Ghana time), whatever the server's own clock zone is.
+date_default_timezone_set('UTC');
+
+// URL prefix the browser sees: '/campus-platform/public' on XAMPP, '' when a
+// root .htaccess forwards the whole domain into public/.
+$appBase = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/');
+$requestPath = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if ($appBase !== '' && !str_starts_with($requestPath, $appBase . '/')) {
+    $appBase = (string) preg_replace('#/public$#', '', $appBase);
+}
+define('APP_BASE', $appBase);
+
 // Autoload: App\Core\Router -> app/Core/Router.php
 spl_autoload_register(function (string $class): void {
     if (strncmp($class, 'App\\', 4) !== 0) {

@@ -1,8 +1,11 @@
 "use strict";
 
+// Site root taken from this script's own URL, so it works in any folder.
+const SITE_BASE_PROVIDER_DASHBOARD = new URL("../../", document.currentScript.src).pathname.replace(/\/$/, "");
+
 document.addEventListener("DOMContentLoaded", function () {
 
-    const BASE = window.location.pathname.startsWith("/campus-platform-fused/public") ? "/campus-platform-fused/public" : "";
+    const BASE = SITE_BASE_PROVIDER_DASHBOARD;
 
     const dashboard = document.getElementById("providerDashboard");
 

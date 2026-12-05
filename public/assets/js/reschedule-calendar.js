@@ -1,7 +1,12 @@
 
+// Site root taken from this script's own URL, so it works in any folder.
+const SITE_BASE_RESCHEDULE = new URL("../../", document.currentScript.src).pathname.replace(/\/$/, "");
+
 document.addEventListener('DOMContentLoaded', function () {
 
     'use strict';
+
+    const BASE = SITE_BASE_RESCHEDULE;
 
     const app = document.getElementById('rescheduleApp');
 

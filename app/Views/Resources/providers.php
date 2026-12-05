@@ -7,9 +7,9 @@
           content="width=device-width, initial-scale=1.0">
 
     <title>Service Providers</title>
-    <link rel="icon" href="/campus-platform-fused/public/assets/images/ashesi-logo.png">
-    <link rel="stylesheet" href="/campus-platform-fused/public/assets/css/styles.css">
-    <link rel="stylesheet" href="/campus-platform-fused/public/assets/css/resources.css">
+    <link rel="icon" href="<?= APP_BASE ?>/assets/images/ashesi-logo.png">
+    <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/styles.css">
+    <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/resources.css">
 </head>
 
 <body class="resources-page">
@@ -47,7 +47,7 @@
 
                 <?php endif; ?>
 
-                <a href="/campus-platform-fused/public/resources/providers/<?= (int) $provider["id"] ?>/slots">
+                <a href="<?= APP_BASE ?>/resources/providers/<?= (int) $provider["id"] ?>/slots">
                     View Availability
                 </a>
 
@@ -58,13 +58,13 @@
     <?php endif; ?>
 
     <p>
-        <a href="/campus-platform-fused/public/resources">Back to Services</a>
+        <a href="<?= APP_BASE ?>/resources">Back to Services</a>
     </p>
 
 </div></main>
-    <script src="/campus-platform-fused/public/assets/js/ui.js"></script>
-    <script src="/campus-platform-fused/public/assets/js/api.js"></script>
-    <script src="/campus-platform-fused/public/assets/js/shop-common.js"></script>
+    <script src="<?= APP_BASE ?>/assets/js/ui.js"></script>
+    <script src="<?= APP_BASE ?>/assets/js/api.js"></script>
+    <script src="<?= APP_BASE ?>/assets/js/shop-common.js"></script>
     <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 </html>

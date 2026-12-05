@@ -50,7 +50,7 @@ final class ResourceController
         if (!$user || empty($user['id'])) {
 
             header(
-                'Location: /campus-platform-fused/public/login.html?next=' .
+                'Location: ' . APP_BASE . '/login.html?next=' .
                 rawurlencode($next)
             );
 
@@ -64,7 +64,7 @@ final class ResourceController
             \Session::destroy();
 
             header(
-                'Location: /campus-platform-fused/public/login.html?next=' .
+                'Location: ' . APP_BASE . '/login.html?next=' .
                 rawurlencode($next)
             );
 
@@ -95,7 +95,7 @@ final class ResourceController
                    Ashesi accounts only.</p>
                 <p>Please link or use a verified Ashesi email
                    to access this feature.</p>
-                <a href="/campus-platform-fused/public/login.html">Return to Login</a>
+                <a href="' . APP_BASE . '/login.html">Return to Login</a>
             </body>
             </html>';
 
@@ -134,7 +134,7 @@ final class ResourceController
 
     public static function servicesPage(array $params): void
     {
-        self::requireEligiblePageUser('/campus-platform-fused/public/resources');
+        self::requireEligiblePageUser(APP_BASE . '/resources');
 
         $services = self::getServices();
 
@@ -160,7 +160,7 @@ final class ResourceController
     // Restrict access to verified Ashesi accounts.
 
     self::requireEligiblePageUser(
-        '/campus-platform-fused/public/resources/services/' . $serviceId . '/book'
+        APP_BASE . '/resources/services/' . $serviceId . '/book'
     );
 
     // Retrieve the selected service.
@@ -258,7 +258,7 @@ final class ResourceController
         }
 
         self::requireEligiblePageUser(
-            '/campus-platform-fused/public/resources/services/' .
+            APP_BASE . '/resources/services/' .
             $serviceId .
             '/providers'
         );
@@ -373,7 +373,7 @@ final class ResourceController
         }
 
         self::requireEligiblePageUser(
-            '/campus-platform-fused/public/resources/providers/' .
+            APP_BASE . '/resources/providers/' .
             $providerId .
             '/slots'
         );

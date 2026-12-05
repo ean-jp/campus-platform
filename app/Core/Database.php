@@ -32,6 +32,8 @@ final class Database
                     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                     PDO::ATTR_EMULATE_PREPARES   => false,
                 ]);
+                // NOW() must agree with PHP and Ghana time on hosts in other zones.
+                self::$pdo->exec("SET time_zone = '+00:00'");
             } catch (PDOException $e) {
                 error_log('DB connection failed: ' . $e->getMessage());
                 Response::error('Database unavailable', 500); // generic: never leak details

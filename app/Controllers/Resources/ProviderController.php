@@ -333,7 +333,7 @@ final class ProviderController
         if (!$user || empty($user['id'])) {
 
             header(
-                'Location: /campus-platform-fused/public/login.html?next=/campus-platform-fused/public/resources/provider/dashboard'
+                'Location: ' . APP_BASE . '/login.html?next=' . APP_BASE . '/resources/provider/dashboard'
             );
 
             exit;
@@ -348,7 +348,7 @@ final class ProviderController
             \Session::destroy();
 
             header(
-                'Location: /campus-platform-fused/public/login.html?next=/campus-platform-fused/public/resources/provider/dashboard'
+                'Location: ' . APP_BASE . '/login.html?next=' . APP_BASE . '/resources/provider/dashboard'
             );
 
             exit;

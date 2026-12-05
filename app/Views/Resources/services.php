@@ -21,12 +21,12 @@
           rel="stylesheet">
 
     <link rel="stylesheet"
-          href="/campus-platform-fused/public/assets/css/styles.css">
+          href="<?= APP_BASE ?>/assets/css/styles.css">
 
     <link rel="stylesheet"
-          href="/campus-platform-fused/public/assets/css/resources.css">
+          href="<?= APP_BASE ?>/assets/css/resources.css">
 
-    <link rel="icon" href="/campus-platform-fused/public/assets/images/ashesi-logo.png">
+    <link rel="icon" href="<?= APP_BASE ?>/assets/images/ashesi-logo.png">
 </head>
 
 <body class="resources-page">
@@ -36,7 +36,7 @@
         <header class="booking-header">
 
             <img
-                src="/campus-platform-fused/public/assets/images/ashesi-logo.png"
+                src="<?= APP_BASE ?>/assets/images/ashesi-logo.png"
                 alt="Ashesi University"
                 class="booking-logo"
             >
@@ -48,7 +48,7 @@
                 appointment with a service provider.
             </p>
 
-            <a href="/campus-platform-fused/public/resources/bookings"
+            <a href="<?= APP_BASE ?>/resources/bookings"
                class="my-bookings-link">
                 My Bookings
             </a>
@@ -76,7 +76,7 @@
                     <?php foreach ($services as $service): ?>
 
                         <a
-                            href="/campus-platform-fused/public/resources/services/<?= (int) $service['id'] ?>/book"
+                            href="<?= APP_BASE ?>/resources/services/<?= (int) $service['id'] ?>/book"
                             class="service-card resource-service-link"
                         >
 
@@ -128,7 +128,7 @@
                 your appointments.
             </p>
 
-            <a href="/campus-platform-fused/public/resources/bookings"
+            <a href="<?= APP_BASE ?>/resources/bookings"
                class="my-bookings-link">
                 View My Bookings
             </a>
@@ -141,9 +141,9 @@
 
     </main>
 
-    <script src="/campus-platform-fused/public/assets/js/ui.js"></script>
-    <script src="/campus-platform-fused/public/assets/js/api.js"></script>
-    <script src="/campus-platform-fused/public/assets/js/shop-common.js"></script>
+    <script src="<?= APP_BASE ?>/assets/js/ui.js"></script>
+    <script src="<?= APP_BASE ?>/assets/js/api.js"></script>
+    <script src="<?= APP_BASE ?>/assets/js/shop-common.js"></script>
     <script>if (window.Shop && Shop.bootChrome) Shop.bootChrome('resources');</script>
 </body>
 

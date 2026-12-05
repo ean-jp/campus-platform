@@ -13,6 +13,8 @@
 
   // Base URL for Person 5's Campus Resources module (Ashesi accounts only).
   Shop.resourcesUrl = ROOT + 'resources';
+  Shop.linkEmailUrl = ROOT + 'login.html#link';
+  Shop.providerDashboardUrl = ROOT + 'resources/provider/dashboard';
 
   // ---------------------------------------------------------------- tiny DOM helper
   function el(tag, props) {
@@ -38,7 +40,7 @@
   Shop.clear = function (n) { while (n.firstChild) n.removeChild(n.firstChild); return n; };
 
   // ---------------------------------------------------------------- formatting
-  Shop.money = function (n) { return 'GH₵ ' + Number(n).toFixed(2); };
+  Shop.money = function (n) { return 'GH\u20B5 ' + Number(n).toFixed(2); };
   Shop.date = function (iso) {
     if (!iso) return '';
     var d = new Date(String(iso).replace(' ', 'T'));
@@ -59,7 +61,7 @@
   };
   var STATUS = { received: 'Received', preparing: 'Preparing', ready: 'Ready', completed: 'Completed', cancelled: 'Cancelled' };
   Shop.statusBadge = function (s) { return el('span', { class: 'badge status-' + s, text: STATUS[s] || s }); };
-  Shop.stars = function (n) { n = Math.round(n || 0); return '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n); };
+  Shop.stars = function (n) { n = Math.round(n || 0); return '\u2605\u2605\u2605\u2605\u2605'.slice(0, n) + '\u2606\u2606\u2606\u2606\u2606'.slice(0, 5 - n); };
 
   // ---------------------------------------------------------------- user + cart badge
   function loadUser() {
@@ -80,6 +82,14 @@
   Shop.isGuest = function () { return !!Shop.user && Shop.user.account_type === 'guest'; };
   Shop.isAshesi = function () { return !!Shop.user && Shop.user.account_type === 'ashesi'; };
 
+  Shop.isProvider = function () {
+    return !!Shop.user && Shop.user.role === 'provider';
+  };
+
+  Shop.canBookResources = function () {
+    return Shop.isAshesi() && !Shop.isProvider();
+  };
+
   var cartBadges = [];
   Shop.setCartCount = function (n) {
     Shop.cartCount = n || 0;
@@ -92,13 +102,22 @@
   // ---------------------------------------------------------------- header + bottom menu
   Shop.chrome = function (active) {
     var links = [
-      ['home', 'Home', 'home', 'index.html'], ['browse', 'Marketplace', 'bag', 'browse.html']
+      ['home', 'Home', 'home', 'index.html'],
+      ['browse', 'Marketplace', 'bag', 'browse.html'],
+      ['orders', 'My orders', 'receipt', 'orders.html']
     ];
     var nav = el('nav', { class: 'nav-links', 'aria-label': 'Main menu' });
     links.forEach(function (l) {
       nav.appendChild(el('a', { href: Shop.url(l[3]), 'aria-current': active === l[0] ? 'page' : false }, Shop.icon(l[2]), l[1]));
     });
-    if (Shop.isAshesi()) nav.appendChild(el('a', { href: Shop.resourcesUrl, 'aria-current': active === 'resources' ? 'page' : false }, Shop.icon('clock'), 'Resources'));
+    if (Shop.canBookResources()) nav.appendChild(el('a', { href: Shop.resourcesUrl, 'aria-current': active === 'resources' ? 'page' : false }, Shop.icon('clock'), 'Resources'));
+
+    if (Shop.isProvider()) {
+      nav.appendChild(el('a', {
+        href: Shop.providerDashboardUrl,
+        'aria-current': active === 'provider' ? 'page' : false
+      }, Shop.icon('clock'), 'Provider Dashboard'));
+    }
 
     var count = el('span', { class: 'count', hidden: true }, '0');
     cartBadges.push(count);
@@ -138,15 +157,15 @@
       var dropdown = el('div', { class: 'profile-dropdown', role: 'menu', hidden: true },
         el('div', { class: 'profile-head' },
           el('div', { class: 'profile-name', text: Shop.user.full_name || 'Account' }),
-          el('div', { class: 'profile-sub', text: (Shop.user.email || '') + (Shop.isAshesi() ? ' · Ashesi' : ' · Guest') })
+          el('div', { class: 'profile-sub', text: (Shop.user.email || '') + (Shop.isProvider() ? ' - Service Provider' : Shop.isAshesi() ? ' - Ashesi' : ' - Guest') })
         ),
         Shop.user.role === 'admin' ? el('a', {
           class: 'profile-item',
           href: ROOT + 'admin/index.html'
         }, Shop.icon('shield'), 'Admin Portal') : null,
-        Shop.user.role === 'provider' ? el('a', {
+        Shop.isProvider() ? el('a', {
           class: 'profile-item',
-          href: ROOT + 'resources/provider/dashboard'
+          href: Shop.providerDashboardUrl
         }, Shop.icon('clock'), 'Provider Dashboard') : null,
         el('a', {
           class: 'profile-item',
@@ -195,7 +214,9 @@
         el('div', { class: 'nav-actions' }, cartBtn, who)));
 
     var items = el('div', { class: 'items' });
-    [['home', 'Home', 'home', 'index.html'], ['browse', 'Marketplace', 'bag', 'browse.html'], ['cart', 'Cart', 'bag', 'cart.html'], ['orders', 'Orders', 'receipt', 'orders.html']].forEach(function (l) {
+    [['home', 'Home', 'home', 'index.html'],
+      ['browse', 'Marketplace', 'bag', 'browse.html'],
+      ['orders', 'My orders', 'receipt', 'orders.html'], ['cart', 'Cart', 'bag', 'cart.html'], ['orders', 'Orders', 'receipt', 'orders.html']].forEach(function (l) {
       items.appendChild(el('a', { href: Shop.url(l[3]), 'aria-current': active === l[0] ? 'page' : false }, Shop.icon(l[2]), l[1]));
     });
     document.body.insertBefore(header, document.body.firstChild);
@@ -204,7 +225,7 @@
 
   // ---------------------------------------------------------------- reusable pieces
   Shop.addToCart = function (itemId, btn, qty) {
-    return UI.run(btn, function () { return API.post('/cart/items', { item_id: itemId, quantity: qty || 1 }); }, 'Adding…').then(function (cart) {
+    return UI.run(btn, function () { return API.post('/cart/items', { item_id: itemId, quantity: qty || 1 }); }, 'Adding\u2026').then(function (cart) {
       UI.success('Added to cart');
       if (cart && typeof cart.item_count === 'number') Shop.setCartCount(cart.item_count); else Shop.refreshCart();
       return cart;
@@ -221,7 +242,7 @@
       el('div', { class: 'media' }, el('a', { href: href, 'aria-label': it.name }, el('img', { src: Shop.imgSrc(it.image), alt: '', loading: 'lazy' })), tag),
       el('div', { class: 'body' },
         el('div', { class: 'top' }, el('span', { class: 'title' }, el('a', { href: href, text: it.name })), el('span', { class: 'price', text: Shop.money(it.price) })),
-        el('span', { class: 'meta', text: it.vendor.shop_name + ' · ' + it.category.name }),
+        el('span', { class: 'meta', text: it.vendor.shop_name + ' \u00B7 ' + it.category.name }),
         btn));
   };
 
@@ -258,13 +279,13 @@
     if (!meta || meta.total_pages <= 1) return document.createDocumentFragment();   // nothing to show
     var box = el('nav', { class: 'shop-pager', 'aria-label': 'Pages' });
     var link = function (n, label) { var p = {}; Object.keys(params).forEach(function (k) { p[k] = params[k]; }); p.page = n; return el('a', { href: Shop.url(page, p) }, label || String(n)); };
-    if (meta.page > 1) box.appendChild(link(meta.page - 1, '←'));
+    if (meta.page > 1) box.appendChild(link(meta.page - 1, '\u2190'));
     for (var n = 1; n <= meta.total_pages; n++) {
       if (n === meta.page) box.appendChild(el('span', { 'aria-current': 'page', text: String(n) }));
       else if (n === 1 || n === meta.total_pages || Math.abs(n - meta.page) <= 1) box.appendChild(link(n));
-      else if (Math.abs(n - meta.page) === 2) box.appendChild(el('span', { text: '…' }));
+      else if (Math.abs(n - meta.page) === 2) box.appendChild(el('span', { text: '\u2026' }));
     }
-    if (meta.page < meta.total_pages) box.appendChild(link(meta.page + 1, '→'));
+    if (meta.page < meta.total_pages) box.appendChild(link(meta.page + 1, '\u2192'));
     return box;
   };
 

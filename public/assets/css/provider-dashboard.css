@@ -1771,3 +1771,34 @@
         scroll-behavior: auto !important;
     }
 }
+
+/* FIX PUBLISH AVAILABILITY BUTTON */
+
+.provider-container #publishAvailability {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 54px;
+    padding: 16px 24px;
+    background: #AC3033;
+    color: #ffffff;
+    border: 1px solid #AC3033;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.provider-container #publishAvailability:hover:not(:disabled) {
+    background: #8E2427;
+    color: #ffffff;
+}
+
+.provider-container #publishAvailability:disabled {
+    background: #e5e5e5;
+    color: #777777;
+    border-color: #cccccc;
+    cursor: not-allowed;
+    box-shadow: none;
+}

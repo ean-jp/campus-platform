@@ -169,7 +169,7 @@ def tote(): return shadow() + path('M310 210 q0 -130 90 -130 q90 0 90 130', stro
 def hoodie(): return shadow(400, 490, 230, 24) + path('M290 130 q110 50 220 0 l130 90 l-60 80 l-50 -30 v230 h-240 v-230 l-50 30 l-60 -80z', fill='#6C5CE7') + \
     path('M290 130 q110 80 220 0 q-30 -50 -110 -50 q-80 0 -110 50z', fill='#4B3FC4') + path('M360 190 v90 M440 190 v90', stroke='#fff', sw=8) + \
     rect(320, 340, 160, 80, '#5A4BD6', 18) + path('M170 220 l50 -30', stroke='#fff', sw=0)
-def beaded_necklace(): 
+def beaded_necklace():
     import math
     beads = ''.join(circle(400 + 220 * math.cos(math.radians(a)), 150 + 290 * math.sin(math.radians(a)), 22,
                            ['#E8B923', '#C0392B', '#1E8449', '#111', '#4D96FF'][i % 5]) for i, a in enumerate(range(20, 161, 10)))

@@ -1,5 +1,6 @@
+# Apache settings for public/. This is how pretty REST URLs like /api/v1/items/5 reach index.php.
 RewriteEngine On
 # Anything that is not a real file/folder (css, js, images) goes to the router
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule ^ index.php [QSA,L]
+RewriteCond %{REQUEST_FILENAME} !-f   # !-f = the URL is not an existing file
+RewriteCond %{REQUEST_FILENAME} !-d   # !-d = not an existing folder
+RewriteRule ^ index.php [QSA,L]   # send it to index.php; QSA keeps the ?query, L = last rule

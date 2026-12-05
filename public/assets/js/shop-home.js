@@ -1,28 +1,30 @@
 
 /* Campus Platform homepage with role-aware navigation. */
 
-Shop.boot('home', function (app) {
+Shop.boot('home', function (app) {   // draw the shared header, then run this function to fill the page
 
   var el = Shop.el;
   var user = Shop.user;
 
-  var first = user && user.full_name
+  var first = user && user.full_name   // first name for 'Hi Ama'
     ? user.full_name.split(' ')[0]
     : null;
 
+  // which buttons and tiles to show, from the role the SERVER gave us (the server still protects every page)
   var isProvider = Shop.isProvider();
   var canBookResources = Shop.canBookResources();
 
   var isAdmin = !!user && user.role === 'admin';
   var isVendor = !!user && user.role === 'vendor';
 
+  // two requests at the same time: recent orders and (for students) upcoming bookings
   return Promise.all([
 
     user
       ? API.get('/orders', { per_page: 3 }, {
           silent: true,
           noRedirect: true
-        }).catch(function () {
+        }).catch(function () {   // if it fails, carry on with an empty list
           return [];
         })
       : [],
@@ -36,7 +38,7 @@ Shop.boot('home', function (app) {
         })
       : null
 
-  ]).then(function (r) {
+  ]).then(function (r) {   // r[0] = orders, r[1] = bookings
 
     var orders = Array.isArray(r[0]) ? r[0] : [];
     var bookingData = r[1];
@@ -46,9 +48,9 @@ Shop.boot('home', function (app) {
         ? bookingData.upcoming
         : [];
 
-    var next = upcoming[0];
+    var next = upcoming[0];   // the soonest booking
 
-    Shop.clear(app);
+    Shop.clear(app);   // remove the loading spinner
 
     // ==========================================
     // HOMEPAGE HERO
@@ -145,7 +147,7 @@ Shop.boot('home', function (app) {
     // GUEST EMAIL LINKING
     // ==========================================
 
-    if (Shop.isGuest() && !isProvider) {
+    if (Shop.isGuest() && !isProvider) {   // guests see a hint to link an Ashesi email
 
       app.appendChild(
         el('div', {
@@ -172,7 +174,7 @@ Shop.boot('home', function (app) {
     // MARKETPLACE HUB
     // ==========================================
 
-    var hubCards = [
+    var hubCards = [   // tiles for each place this user can go
 
       el('a', {
         class: 'tile',
@@ -204,7 +206,7 @@ Shop.boot('home', function (app) {
     // ADMIN PORTAL
     // ==========================================
 
-    if (isAdmin) {
+    if (isAdmin) {   // admin-only tile
 
       hubCards.push(
 
@@ -304,7 +306,7 @@ Shop.boot('home', function (app) {
         )
       );
 
-    } else if (user) {
+    } else if (user) {   // logged in but not a vendor: offer 'Become a vendor'
 
       hubCards.push(
 
@@ -339,11 +341,11 @@ Shop.boot('home', function (app) {
     // STUDENT CAMPUS RESOURCES
     // ==========================================
 
-    if (canBookResources) {
+    if (canBookResources) {   // Ashesi students only
 
       var nextText = next && next.slot_date
 
-        ? 'Next booking: ' + next.slot_date +
+        ? 'Next booking: ' + next.slot_date +   // show the next appointment on the tile
           (next.start_time
             ? ' at ' + String(next.start_time).slice(0, 5)
             : '')
@@ -394,7 +396,7 @@ Shop.boot('home', function (app) {
 
         el('div', {
           class: 'tiles',
-          style: 'grid-template-columns:repeat(auto-fit,minmax(280px,1fr))'
+          style: 'grid-template-columns:repeat(auto-fit,minmax(280px,1fr))'   // as many 280px+ columns as fit; they wrap on phones
         }, hubCards)
       )
     );
@@ -403,7 +405,7 @@ Shop.boot('home', function (app) {
     // RECENT ORDERS
     // ==========================================
 
-    if (orders.length) {
+    if (orders.length) {   // only show this section when there are orders
 
       app.appendChild(
 

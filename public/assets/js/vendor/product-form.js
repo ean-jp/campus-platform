@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var MAX = 4, MAX_BYTES = 2 * 1024 * 1024, TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+  var MAX = 4, MAX_BYTES = 2 * 1024 * 1024, TYPES = ['image/jpeg', 'image/png', 'image/webp'];   // same limits as the server: 4 photos, 2 MB, JPG/PNG/WebP
 
   var form = document.getElementById('product-form');
   var fileInput = document.getElementById('images');
@@ -16,11 +16,12 @@
   var desc = document.getElementById('description');
   var descCount = document.getElementById('desc-count');
 
-  var id = new URLSearchParams(location.search).get('id');
+  var id = new URLSearchParams(location.search).get('id');   // ?id=12 means 'edit product 12'; no id means 'new product'
   var saved = [];     // photos already on the server: [{id, path}]
   var waiting = [];   // File objects chosen but not uploaded yet
 
   // ---------------------------------------------------------------- photos
+  // Show saved photos and newly chosen ones, each with a remove (x) button
   function drawPhotos() {
     previews.textContent = '';
     saved.forEach(function (p, i) {
@@ -32,9 +33,9 @@
       ]));
     });
     waiting.forEach(function (f, i) {
-      var url = URL.createObjectURL(f);
+      var url = URL.createObjectURL(f);   // temporary local link so the browser can preview the file before uploading
       previews.appendChild(V.el('figure', { className: 'is-new' }, [
-        V.el('img', { src: url, alt: 'New photo: ' + f.name, onload: function () { URL.revokeObjectURL(url); } }),
+        V.el('img', { src: url, alt: 'New photo: ' + f.name, onload: function () { URL.revokeObjectURL(url); } }),   // free that memory once the picture has loaded
         V.el('figcaption', { text: saved.length + i === 0 ? 'Cover (new)' : 'New' }),
         V.el('button', { type: 'button', className: 'v-prev-del', 'aria-label': 'Remove ' + f.name,
           onclick: function () { waiting.splice(i, 1); drawPhotos(); } }, [V.icon('x-circle')])
@@ -44,7 +45,7 @@
     fileInput.disabled = saved.length + waiting.length >= MAX;
   }
 
-  fileInput.addEventListener('change', function () {
+  fileInput.addEventListener('change', function () {   // files picked: check type and size first (the server checks again)
     var problems = [];
     Array.prototype.forEach.call(fileInput.files, function (f) {
       if (TYPES.indexOf(f.type) < 0) problems.push(f.name + ' is not a JPG, PNG or WebP photo.');
@@ -57,6 +58,7 @@
     drawPhotos();
   });
 
+  // Delete one saved photo on the server
   function removeSaved(p) {
     if (!confirm('Remove this photo from the product?')) return;
     API.delete('/vendor/items/' + id + '/images/' + p.id).then(function (item) {
@@ -66,10 +68,11 @@
     });
   }
 
+  // Upload all chosen photos in one multipart request
   function uploadWaiting(itemId) {
     if (!waiting.length) return Promise.resolve();
     var fd = new FormData();
-    waiting.forEach(function (f) { fd.append('images[]', f, f.name); });
+    waiting.forEach(function (f) { fd.append('images[]', f, f.name); });   // images[] = PHP receives them as a list
     return API.post('/vendor/items/' + itemId + '/images', fd).then(function (item) {
       waiting = [];
       saved = item.images;
@@ -79,6 +82,7 @@
   // ---------------------------------------------------------------- form
   desc.addEventListener('input', function () { descCount.textContent = desc.value.length; });
 
+  // Put a saved product into the form (edit mode)
   function fill(item) {
     form.elements.name.value = item.name;
     form.elements.category_id.value = item.category_id;
@@ -98,21 +102,21 @@
     e.preventDefault();
     UI.fieldErrors(form, null);
     var body = API.formToJson(form);   // { name, category_id, condition, description, price, stock, status, allow_pickup, allow_delivery }
-    var isNew = !id;
+    var isNew = !id;   // no id yet = adding a new product
     var savedItemId;
 
     UI.run(saveBtn, function () {
-      return (isNew ? API.post('/vendor/items', body) : API.patch('/vendor/items/' + id, body))
+      return (isNew ? API.post('/vendor/items', body) : API.patch('/vendor/items/' + id, body))   // POST creates, PATCH updates
         .then(function (item) {
           savedItemId = item.id;
           if (isNew) {                   // from now on, this page edits the new product
             id = String(item.id);
             history.replaceState(null, '', 'product-form.html?id=' + id);
           }
-          return uploadWaiting(item.id);
+          return uploadWaiting(item.id);   // photos need the product id, so they go after the product is saved
         });
     }, 'Saving…').then(function () {
-      V.flash(isNew ? 'Product added' : 'Changes saved');
+      V.flash(isNew ? 'Product added' : 'Changes saved');   // message shown on the next page
       location.href = 'products.html';
     }).catch(function (err) {
       if (err && err.fields) {
@@ -130,7 +134,7 @@
 
   // ---------------------------------------------------------------- delete
   document.getElementById('delete-btn').addEventListener('click', function (e) {
-    if (!confirm('Delete this product? Buyers will no longer see it.')) return;
+    if (!confirm('Delete this product? Buyers will no longer see it.')) return;   // confirm() = the browser's OK/Cancel box
     UI.run(e.currentTarget, function () { return API.delete('/vendor/items/' + id); }, 'Deleting…').then(function () {
       V.flash('Product deleted');
       location.href = 'products.html';
@@ -153,7 +157,7 @@
     cats.forEach(function (c) { sel.appendChild(V.el('option', { value: c.id, text: c.name })); });
     if (!id) { form.elements.name.focus(); return; }
     startEditing();
-    return API.get('/vendor/items/' + encodeURIComponent(id)).then(function (item) {
+    return API.get('/vendor/items/' + encodeURIComponent(id)).then(function (item) {   // the server only returns MY product (404 otherwise)
       if (item.status === 'removed') {
         UI.warn('The admin removed this product, so it cannot be changed.');
         Array.prototype.forEach.call(form.elements, function (el) { el.disabled = true; });
@@ -161,7 +165,7 @@
       fill(item);
       if (location.hash === '#stock') { form.elements.stock.focus(); form.elements.stock.select(); }
     }).catch(function () {
-      location.replace('products.html');
+      location.replace('products.html');   // not mine / not found: back to the list
     });
   }).catch(function () { /* V.boot handled it */ });
 })();

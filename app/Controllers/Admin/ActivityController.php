@@ -14,16 +14,17 @@ namespace App\Controllers\Admin;
  */
 final class ActivityController extends AdminBase
 {
-    private const ORDER_STATUS = ['received', 'preparing', 'ready', 'completed', 'cancelled'];
+    private const ORDER_STATUS = ['received', 'preparing', 'ready', 'completed', 'cancelled'];   // the only statuses allowed in the filter
     private const BOOKING_STATUS = ['confirmed', 'cancelled', 'completed', 'no_show'];
 
+    // GET /admin/orders: every order on the marketplace, newest first, 15 per page.
     public function orders(): void
     {
         $this->admin();
         $status = $_GET['status'] ?? 'all';
         $where = '';
         $args = [];
-        if (in_array($status, self::ORDER_STATUS, true)) {
+        if (in_array($status, self::ORDER_STATUS, true)) {   // whitelist check before using it
             $where = ' WHERE o.status = ?';
             $args[] = $status;
         } else {
@@ -32,6 +33,7 @@ final class ActivityController extends AdminBase
         [$page, $per, $offset] = $this->paging(15);
         $total = (int) $this->value('SELECT COUNT(*) FROM orders o' . $where, $args);
 
+        // order + shop (JOIN vendors) + buyer (JOIN users) + how many items + the first item name
         $stmt = $this->db->prepare(
             "SELECT o.id, o.status, o.total, o.fulfilment, o.created_at,
                     v.shop_name, u.full_name, u.account_type,
@@ -44,7 +46,7 @@ final class ActivityController extends AdminBase
         );
         $stmt->execute($args);
 
-        $counts = array_fill_keys(self::ORDER_STATUS, 0);
+        $counts = array_fill_keys(self::ORDER_STATUS, 0);   // start every tab at 0
         foreach ($this->all('SELECT status, COUNT(*) AS n FROM orders GROUP BY status') as $c) {
             $counts[$c['status']] = (int) $c['n'];
         }
@@ -53,7 +55,7 @@ final class ActivityController extends AdminBase
         $rows = array_map(fn($r) => [
             'id' => (int) $r['id'], 'status' => $r['status'], 'total' => (float) $r['total'], 'fulfilment' => $r['fulfilment'],
             'placed_at' => $r['created_at'], 'vendor' => $r['shop_name'],
-            'buyer' => self::shortName($r['full_name']), 'buyer_type' => $r['account_type'],
+            'buyer' => self::shortName($r['full_name']), 'buyer_type' => $r['account_type'],   // privacy: 'Kofi O.'
             'item_count' => (int) $r['item_count'], 'summary' => $r['first_item'],
         ], $stmt->fetchAll());
 
@@ -61,6 +63,7 @@ final class ActivityController extends AdminBase
                                'total_pages' => (int) ceil($total / $per), 'status' => $status, 'counts' => $counts]);
     }
 
+    // GET /admin/bookings: every campus-resource booking, read-only.
     public function bookings(): void
     {
         $this->admin();
@@ -98,7 +101,7 @@ final class ActivityController extends AdminBase
 
         $rows = array_map(fn($r) => [
             'id' => (int) $r['id'], 'status' => $r['status'], 'service' => $r['service'], 'provider' => $r['provider'],
-            'student' => self::shortName($r['full_name']),
+            'student' => self::shortName($r['full_name']),   // privacy: short name only
             'date' => $r['slot_date'], 'start' => substr($r['start_time'], 0, 5), 'end' => substr($r['end_time'], 0, 5),
             'booked_at' => $r['created_at'],
         ], $stmt->fetchAll());

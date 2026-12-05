@@ -32,6 +32,7 @@ A.boot('services', function (app) {
         el('button', { class: 'btn primary sm', type: 'button', on: { click: function () { editProvider(null); } } }, A.icon('plus'), 'Add provider'))),
     provBox));
 
+  // On/off switch; if the server says no (e.g. upcoming bookings), flip it back
   function switchBox(on, label, save) {
     var box = el('input', { type: 'checkbox', checked: on, 'aria-label': label });
     box.addEventListener('change', function () {
@@ -45,6 +46,7 @@ A.boot('services', function (app) {
     return table;
   }
 
+  // Get the services, refill the provider filter, draw the table
   function loadServices() {
     UI.loading(svcBox);
     return API.get('/admin/services').then(function (rows) {
@@ -72,6 +74,7 @@ A.boot('services', function (app) {
     }, function (err) { UI.empty(svcBox, 'Could not load services', err.message); });
   }
 
+  // Get the providers (optionally for one service) and draw the table
   function loadProviders() {
     UI.loading(provBox);
     return API.get('/admin/providers', { service_id: filter }).then(function (rows) {
@@ -95,6 +98,7 @@ A.boot('services', function (app) {
     }, function (err) { UI.empty(provBox, 'Could not load providers', err.message); });
   }
 
+  // Pop-up form to add or edit a service
   function editService(s) {
     A.formBox({
       title: s ? 'Edit ' + s.name : 'Add a service', ok: s ? 'Save' : 'Add',
@@ -109,6 +113,7 @@ A.boot('services', function (app) {
     });
   }
 
+  // Pop-up form to add or edit a provider (optionally linking a login account)
   function editProvider(p) {
     if (!services.length) { UI.warn('Add a service first.'); return; }
     A.formBox({

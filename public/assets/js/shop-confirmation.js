@@ -1,8 +1,8 @@
 /* Order confirmation: the pickup code(s) the buyer gives the vendor. */
 Shop.boot('orders', function (app) {
   var el = Shop.el, res = null;
-  try { res = JSON.parse(sessionStorage.getItem('last-checkout') || 'null'); } catch (e) { res = null; }
-  if (!res || !res.orders) { location.replace(Shop.url('orders.html')); return; }
+  try { res = JSON.parse(sessionStorage.getItem('last-checkout') || 'null'); } catch (e) { res = null; }   // the checkout reply saved by shop-checkout.js
+  if (!res || !res.orders) { location.replace(Shop.url('orders.html')); return; }   // opened directly (nothing saved): go to My orders
 
   Shop.clear(app);
   app.appendChild(el('div', { class: 'shop-center' },
@@ -11,7 +11,7 @@ Shop.boot('orders', function (app) {
     el('h1', { text: 'Thank you!' }),
     el('p', { class: 'lead', text: res.order_count > 1 ? 'We sent ' + res.order_count + ' orders, one to each shop. Show the code below when you collect or receive each one.' : 'Show this code when you collect or receive your order.' })));
 
-  res.orders.forEach(function (o) {
+  res.orders.forEach(function (o) {   // one box per order (one per shop) with its pickup code
     app.appendChild(el('section', { class: 'card-box', style: 'max-width:640px;margin:28px auto 0' },
       el('div', { class: 'card-head' }, el('h3', { text: o.vendor.shop_name + ' · #' + o.id }), Shop.statusBadge(o.status)),
       el('div', { class: 'shop-code', 'aria-label': 'Pickup code ' + o.pickup_code.split('').join(' '), text: o.pickup_code }),

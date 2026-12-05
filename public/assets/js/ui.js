@@ -12,11 +12,12 @@
      await UI.run(button, () => API.post('/checkout', data));   busy + always re-enable
      UI.fieldErrors(formEl, err.fields) show 422 messages under each input
    ========================================================================== */
-(function (global) {
+(function (global) {   // IIFE keeps helpers private; only window.UI is shared
   'use strict';
 
-  var DURATION = { success: 3500, info: 4000, warn: 5500, error: 6000 };
+  var DURATION = { success: 3500, info: 4000, warn: 5500, error: 6000 };   // how long each kind of message stays (milliseconds)
 
+  // The box that holds the pop-up messages (created the first time)
   function region() {
     var r = document.getElementById('toasts') || document.querySelector('.toast-region');
     if (!r) {
@@ -28,6 +29,7 @@
     return r;
   }
 
+  // Make an element. textContent (not innerHTML) means text is never run as HTML (stops XSS).
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -35,10 +37,11 @@
     return n;
   }
 
+  // Show a small pop-up message that disappears by itself
   function toast(message, type) {
     type = type || 'info';
     var t = el('div', 'toast ' + type);
-    t.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    t.setAttribute('role', type === 'error' ? 'alert' : 'status');   // screen readers read it out (accessibility)
     t.appendChild(el('span', '', message));
 
     var close = el('button', 'close', '×');
@@ -50,10 +53,11 @@
     var r = region();
     r.appendChild(t);
     while (r.children.length > 3) r.removeChild(r.firstChild);   // keep the stack short
-    setTimeout(function () { if (t.parentNode) t.remove(); }, DURATION[type] || 4000);
+    setTimeout(function () { if (t.parentNode) t.remove(); }, DURATION[type] || 4000);   // remove it after a few seconds
     return t;
   }
 
+  // Replace a section's content with a spinner while data loads
   function loading(container) {
     container.textContent = '';
     var wrap = el('div', 'loading-block');
@@ -64,6 +68,7 @@
     container.appendChild(wrap);
   }
 
+  // "Nothing here" message with an optional button
   function empty(container, title, text, action) {
     container.textContent = '';
     var box = el('div', 'empty');
@@ -77,10 +82,11 @@
     container.appendChild(box);
   }
 
+  // Disable a button and show "Please wait…" (stops double clicks)
   function setBusy(button, busy, label) {
     if (!button) return;
     if (busy) {
-      button.dataset.label = button.textContent;
+      button.dataset.label = button.textContent;   // remember the old text in data-label
       button.disabled = true;
       button.setAttribute('aria-busy', 'true');
       button.textContent = label || 'Please wait…';
@@ -94,7 +100,7 @@
   // Run an async action with the button disabled; always re-enable it afterwards.
   function run(button, action, label) {
     setBusy(button, true, label);
-    return Promise.resolve().then(action).then(
+    return Promise.resolve().then(action).then(   // runs action; the two functions below run on success / on error
       function (v) { setBusy(button, false); return v; },
       function (e) { setBusy(button, false); throw e; }
     );
@@ -108,16 +114,17 @@
     });
     if (!fields) return;
     Object.keys(fields).forEach(function (name) {
-      var input = form.querySelector('[name="' + name + '"]');
+      var input = form.querySelector('[name="' + name + '"]');   // find the box with that name
       var field = input && input.closest('.field');
       if (!field) return;
       field.classList.add('invalid');
       var e = field.querySelector('.error');
       if (!e) { e = el('span', 'error'); field.appendChild(e); }
-      e.textContent = fields[name];
+      e.textContent = fields[name];   // the server's message under that box
     });
   }
 
+  // Light / dark theme, remembered in localStorage (kept in this browser even after closing it)
   var THEME_KEY = 'campus-theme';
 
   function getTheme() {
@@ -126,7 +133,7 @@
     if (saved === 'dark' || saved === 'light') return saved;
     var attr = document.documentElement.getAttribute('data-theme');
     if (attr === 'dark' || attr === 'light') return attr;
-    return global.matchMedia && global.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    return global.matchMedia && global.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';   // no choice saved: follow the phone/computer setting
   }
 
   function setTheme(theme) {
@@ -148,6 +155,7 @@
     }
   } catch (e) {}
 
+  // The public helper every page uses
   global.UI = {
     toast: toast,
     success: function (m) { return toast(m, 'success'); },

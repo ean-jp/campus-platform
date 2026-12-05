@@ -15,11 +15,13 @@ namespace App\Controllers\Admin;
  */
 final class CategoryController extends AdminBase
 {
+    // Each category + how many (not deleted) products are in it
     private const SELECT =
         "SELECT c.id, c.name, c.slug, c.sort_order, c.is_active,
                 (SELECT COUNT(*) FROM items i WHERE i.category_id = c.id AND i.status <> 'deleted') AS item_count
            FROM categories c";
 
+    // GET /admin/categories: list all categories in menu order.
     public function index(): void
     {
         $this->admin();
@@ -27,22 +29,24 @@ final class CategoryController extends AdminBase
         $this->ok(array_map([$this, 'shape'], $rows));
     }
 
+    // POST /admin/categories: add a category.
     public function store(): void
     {
         $this->admin();
-        $this->requireCsrf();
+        $this->requireCsrf();   // the CSRF token must match
         $in = $this->input();
 
         $name = $this->validName($in['name'] ?? '', 0);
-        $order = $this->validOrder($in['sort_order'] ?? null, (int) $this->value('SELECT COALESCE(MAX(sort_order), 0) + 1 FROM categories'));
+        $order = $this->validOrder($in['sort_order'] ?? null, (int) $this->value('SELECT COALESCE(MAX(sort_order), 0) + 1 FROM categories'));   // no position given: put it last (highest + 1)
 
-        $slug = $this->slugFor($name);
+        $slug = $this->slugFor($name);   // 'Phone Accessories' -> 'phone-accessories' (used in links)
         $this->db->prepare('INSERT INTO categories (name, slug, sort_order, is_active) VALUES (?, ?, ?, 1)')
                  ->execute([$name, $slug, $order]);
         $id = (int) $this->db->lastInsertId();
-        $this->ok($this->shape($this->one(self::SELECT . ' WHERE c.id = ?', [$id])), 201);
+        $this->ok($this->shape($this->one(self::SELECT . ' WHERE c.id = ?', [$id])), 201);   // 201 = Created
     }
 
+    // PATCH /admin/categories/{id}: change only the fields that were sent (that is what PATCH means).
     public function update(array $p): void
     {
         $this->admin();
@@ -53,6 +57,7 @@ final class CategoryController extends AdminBase
             $this->fail(404, 'NOT_FOUND', 'That category was not found.');
         }
         $in = $this->input();
+        // build the UPDATE from fixed column names; the VALUES still go in as ? placeholders
         $set = [];
         $args = [];
 
@@ -66,7 +71,7 @@ final class CategoryController extends AdminBase
         }
         if (array_key_exists('is_active', $in)) {
             $active = self::bool($in['is_active']);
-            if (!$active && (int) $cat['is_active'] === 1) {
+            if (!$active && (int) $cat['is_active'] === 1) {   // switching one OFF: make sure it isn't the last one ON
                 $others = (int) $this->value('SELECT COUNT(*) FROM categories WHERE is_active = 1 AND id <> ?', [$id]);
                 if ($others === 0) {
                     $this->fail(409, 'LAST_ACTIVE', 'At least one category must stay active.');
@@ -86,6 +91,7 @@ final class CategoryController extends AdminBase
 
     // ---------------------------------------------------------------- checks
 
+    // Name must be 2-80 characters and not used by another category.
     private function validName(mixed $raw, int $exceptId): string
     {
         $name = self::str($raw);
@@ -98,6 +104,7 @@ final class CategoryController extends AdminBase
         return $name;
     }
 
+    // Menu position: a whole number 0-999, or the default when empty.
     private function validOrder(mixed $raw, int $default): int
     {
         if ($raw === null || $raw === '') {
@@ -110,6 +117,8 @@ final class CategoryController extends AdminBase
         return (int) $s;
     }
 
+    // Make a URL-friendly name: lowercase, anything that is not a-z or 0-9 becomes "-".
+    // If it already exists, add -2, -3, ... until it is unique.
     private function slugFor(string $name): string
     {
         $base = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-');
@@ -123,6 +132,7 @@ final class CategoryController extends AdminBase
         return $slug;
     }
 
+    // Database row -> JSON for the admin page (numbers and true/false given proper types).
     private function shape(array $r): array
     {
         return [

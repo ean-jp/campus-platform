@@ -14,12 +14,13 @@
     return one(h) + '–' + one(h + 1);
   }
 
+  // Bar chart made from plain <div>s: each bar's height is a % of the biggest day
   function drawChart(days) {
     var bars = $('bars'), labels = $('bar-labels');
     bars.textContent = ''; labels.textContent = '';
     var many = days.length > 7;
     bars.classList.toggle('v-bars-many', many);
-    var max = Math.max.apply(null, days.map(function (d) { return d.total; })) || 1;
+    var max = Math.max.apply(null, days.map(function (d) { return d.total; })) || 1;   // the biggest day (|| 1 avoids dividing by 0)
 
     days.forEach(function (d, i) {
       var isToday = i === days.length - 1;
@@ -30,11 +31,12 @@
       var text = isToday ? 'Today' : (many ? (i % 5 === 0 ? date.getDate() + '/' + (date.getMonth() + 1) : '') : DAY[date.getDay()]);
       labels.appendChild(el('span', { text: text }));
     });
-    bars.setAttribute('aria-label', 'Sales per day: ' + days.map(function (d) { return d.date + ' ' + d.total + ' cedis'; }).join(', '));
+    bars.setAttribute('aria-label', 'Sales per day: ' + days.map(function (d) { return d.date + ' ' + d.total + ' cedis'; }).join(', '));   // screen readers read the numbers instead of the picture
     $('today-badge').textContent = 'Today: ' + V.money(days[days.length - 1].total);
     $('chart-title').textContent = 'Sales per day, last ' + days.length + ' days (GH₵)';
   }
 
+  // Best sellers with a bar showing each one compared to the top seller
   function drawBest(list) {
     var box = $('best-list');
     box.textContent = '';
@@ -49,6 +51,7 @@
     });
   }
 
+  // Table of the last 10 completed orders
   function drawRecent(list) {
     var body = $('recent-body');
     body.textContent = '';
@@ -68,12 +71,13 @@
     });
   }
 
+  // Get the report for the chosen range (7 days, 30 days or all time)
   function load() {
     history.replaceState(null, '', 'sales.html' + (range.value !== '7d' ? '?range=' + range.value : ''));
     return API.get('/vendor/sales', { range: range.value }).then(function (s) {
       $('s-total').textContent = V.money(s.sales);
       var note = $('s-total-note');
-      if (s.previous > 0) {
+      if (s.previous > 0) {   // compare with the same number of days before
         var up = s.sales >= s.previous;
         note.textContent = (up ? '▲ ' : '▼ ') + 'from ' + V.money(s.previous) + ' the ' + (s.range === '30d' ? '30' : '7') + ' days before';
         note.className = 'v-tile-note' + (up ? ' up' : '');
@@ -92,6 +96,6 @@
   }
 
   range.value = new URLSearchParams(location.search).get('range') || '7d';
-  range.addEventListener('change', load);
+  range.addEventListener('change', load);   // reload when a new range is picked
   V.boot().then(load).catch(function () { /* handled */ });
 })();

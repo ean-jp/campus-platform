@@ -1,8 +1,10 @@
 # P4: uploaded photos only. Never run scripts from this folder, never list it.
-Options -Indexes
+Options -Indexes   # no folder listing in the browser
+# refuse to serve script files even if someone manages to upload one
 <FilesMatch "\.(php\d?|phtml|phar|pl|py|cgi|sh|html?|svg)$">
   Require all denied
 </FilesMatch>
+# switch PHP off in this folder: an uploaded .php file can never run
 <IfModule mod_php.c>
   php_flag engine off
 </IfModule>

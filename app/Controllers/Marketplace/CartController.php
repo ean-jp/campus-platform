@@ -16,7 +16,7 @@ final class CartController
     /** GET /api/v1/cart */
     public static function show(): void
     {
-        $user = CurrentUser::require();
+        $user = CurrentUser::require();   // logged in only; you can only ever see YOUR cart
         Response::success(self::build((int)$user['id']));
     }
 
@@ -26,23 +26,23 @@ final class CartController
         $user = CurrentUser::require();
         $body = Input::body();
         $itemId = Input::int($body, 'item_id');
-        $qty    = Input::int($body, 'quantity', 1, 1, Support::MAX_QTY);
+        $qty    = Input::int($body, 'quantity', 1, 1, Support::MAX_QTY);   // default 1, allowed 1 to 99
         if ($itemId === null) {
             Response::error("'item_id' is required", 422);
         }
 
         $db   = Database::connection();
-        $item = self::buyableItem($db, $itemId);
+        $item = self::buyableItem($db, $itemId);   // 404 unless it is on sale right now
 
         $cartId = self::cartId($db, (int)$user['id']);
-        $cur = $db->prepare('SELECT COALESCE(SUM(quantity), 0) FROM cart_items WHERE cart_id = ? AND item_id = ?');
+        $cur = $db->prepare('SELECT COALESCE(SUM(quantity), 0) FROM cart_items WHERE cart_id = ? AND item_id = ?');   // how many are already in the cart (COALESCE turns 'none' into 0)
         $cur->execute([$cartId, $itemId]);
         $newQty = (int)$cur->fetchColumn() + $qty;
-        self::checkQty($item, $newQty);
+        self::checkQty($item, $newQty);   // not more than the stock
 
         $db->prepare(
             'INSERT INTO cart_items (cart_id, item_id, quantity) VALUES (?, ?, ?)
-             ON DUPLICATE KEY UPDATE quantity = VALUES(quantity)'
+             ON DUPLICATE KEY UPDATE quantity = VALUES(quantity)'   // already in the cart? then just update the quantity (cart_id + item_id is UNIQUE)
         )->execute([$cartId, $itemId, $newQty]);
         $db->prepare('UPDATE carts SET updated_at = NOW() WHERE id = ?')->execute([$cartId]);
 
@@ -58,7 +58,7 @@ final class CartController
             Response::error("'quantity' is required (use DELETE to remove a line)", 422);
         }
         $db   = Database::connection();
-        $line = self::ownLine($db, (int)$user['id'], (int)$p['id']);
+        $line = self::ownLine($db, (int)$user['id'], (int)$p['id']);   // the line must belong to THIS user, or 404
         self::checkQty(self::buyableItem($db, (int)$line['item_id']), $qty);
 
         $db->prepare('UPDATE cart_items SET quantity = ? WHERE id = ?')->execute([$qty, $line['id']]);
@@ -71,7 +71,7 @@ final class CartController
         $user = CurrentUser::require();
         $db   = Database::connection();
         $line = self::ownLine($db, (int)$user['id'], (int)$p['id']);
-        $db->prepare('DELETE FROM cart_items WHERE id = ?')->execute([$line['id']]);
+        $db->prepare('DELETE FROM cart_items WHERE id = ?')->execute([$line['id']]);   // safe: ownLine() already proved it is theirs
         Response::success(self::build((int)$user['id']));
     }
 
@@ -95,22 +95,23 @@ final class CartController
         );
         $stmt->execute([$userId]);
 
+        // Group lines by shop (checkout makes one order per shop). Money is added in whole pesewas so totals are exact.
         $groups = [];
         $totalCents = 0;
         $count = 0;
         $foodOnly = true;
         foreach ($stmt->fetchAll() as $r) {
             $vid = (int)$r['vendor_id'];
-            $groups[$vid] ??= [
+            $groups[$vid] ??= [   // ??= creates the group only the first time we meet this shop
                 'vendor'   => ['id' => $vid, 'shop_name' => $r['shop_name'], 'is_open' => Support::isOpen($r['opens_at'], $r['closes_at'])],
                 'items'    => [],
                 'subtotal' => 0,
                 '_cents'   => 0,
             ];
             $qty = (int)$r['quantity'];
-            $line = Support::cents($r['price']) * $qty;
+            $line = Support::cents($r['price']) * $qty;   // price comes from the DATABASE, never from the browser
             $problem = null;
-            if ($r['item_status'] !== 'active' || $r['vendor_status'] !== 'approved') {
+            if ($r['item_status'] !== 'active' || $r['vendor_status'] !== 'approved') {   // flag lines that can't be bought any more
                 $problem = 'This item is no longer available';
             } elseif ((int)$r['stock'] < $qty) {
                 $problem = (int)$r['stock'] === 0 ? 'Sold out' : 'Only ' . (int)$r['stock'] . ' left';
@@ -127,11 +128,11 @@ final class CartController
                 $foodOnly = false;
             }
         }
-        foreach ($groups as &$g) {
+        foreach ($groups as &$g) {   // & = change each group in place
             $g['subtotal'] = Support::money($g['_cents']);
             unset($g['_cents']);
         }
-        unset($g);
+        unset($g);   // break the reference so later code can't change the last group by accident
 
         return [
             'groups'            => array_values($groups),
@@ -142,6 +143,7 @@ final class CartController
         ];
     }
 
+    // Get this user's cart id, creating the cart the first time (INSERT IGNORE does nothing if it already exists).
     private static function cartId(PDO $db, int $userId): int
     {
         $db->prepare('INSERT IGNORE INTO carts (user_id) VALUES (?)')->execute([$userId]);
@@ -165,6 +167,7 @@ final class CartController
         return $item;
     }
 
+    // 409 = conflict with the stock we have.
     private static function checkQty(array $item, int $qty): void
     {
         if ((int)$item['stock'] === 0) {
@@ -183,7 +186,7 @@ final class CartController
     {
         $s = $db->prepare(
             'SELECT ci.id, ci.item_id FROM cart_items ci JOIN carts ct ON ct.id = ci.cart_id
-             WHERE ci.id = ? AND ct.user_id = ?'
+             WHERE ci.id = ? AND ct.user_id = ?'   // the join to carts.user_id is what stops you touching someone else's cart line
         );
         $s->execute([$lineId, $userId]);
         $row = $s->fetch();

@@ -7,7 +7,7 @@
 
   var list = document.getElementById('order-list');
   var tabs = document.querySelectorAll('.v-tab[data-status]');
-  var status = new URLSearchParams(location.search).get('status') || 'active';
+  var status = new URLSearchParams(location.search).get('status') || 'active';   // which tab, from ?status= in the address
 
   var STEPS = ['received', 'preparing', 'ready', 'completed'];
   var STEP_LABEL = { received: 'Received', preparing: 'Preparing', ready: 'Ready', completed: 'Completed' };
@@ -24,9 +24,10 @@
     return el('span', { className: 'v-meta' }, [icon(iconName, 'v-ic-sm')].concat(children));
   }
 
+  // Progress bar: Received > Preparing > Ready > Completed
   function steps(o) {
     if (o.status === 'cancelled') return null;
-    var at = STEPS.indexOf(o.status);
+    var at = STEPS.indexOf(o.status);   // position of the current step (0-3)
     return el('ol', { className: 'v-steps', 'aria-label': 'Order progress' }, STEPS.map(function (s, i) {
       var cls = i < at ? 'done' : (i === at ? (s === 'completed' ? 'done' : 'current') : '');
       return el('li', { className: cls, text: STEP_LABEL[s], 'aria-current': i === at ? 'step' : null });
@@ -36,7 +37,7 @@
   /** The buttons this order can use right now (the server says which steps are allowed). */
   function actions(o) {
     var box = el('form', { className: 'v-actions', novalidate: true });
-    var next = o.next_steps || [];
+    var next = o.next_steps || [];   // the SERVER says which moves are allowed; we only draw those buttons
     if (!next.length) return null;
 
     function stepButton(to, label, cls, iconName) {
@@ -62,12 +63,12 @@
 
     box.addEventListener('submit', function (e) {
       e.preventDefault();
-      var btn = e.submitter || box.querySelector('button');
+      var btn = e.submitter || box.querySelector('button');   // e.submitter = the button that was clicked
       var to = btn.value;
       var body = { status: to };
       if (to === 'completed') {
         var code = box.querySelector('[name="pickup_code"]');
-        if (!/^\d{4}$/.test(code.value)) {
+        if (!/^\d{4}$/.test(code.value)) {   // regex: exactly 4 digits (the server checks the code itself)
           UI.fieldErrors(box, { pickup_code: 'Type the 4-digit code the buyer shows you.' });
           code.focus();
           return;
@@ -77,7 +78,7 @@
       if (to === 'cancelled' && !confirm((o.status === 'received' ? 'Decline' : 'Cancel') + ' order #' + o.id + '? The items go back on sale and the buyer is told.')) return;
 
       UI.fieldErrors(box, null);
-      UI.run(btn, function () { return API.patch('/vendor/orders/' + o.id, body); }, 'Saving…')
+      UI.run(btn, function () { return API.patch('/vendor/orders/' + o.id, body); }, 'Saving…')   // PATCH = change the order's status
         .then(function () {
           UI.success('Order #' + o.id + ' ' + DONE_MSG[to]);
           load();
@@ -90,6 +91,7 @@
     return box;
   }
 
+  // One order card: buyer, items, total, progress and buttons
   function card(o) {
     var b = BADGE[o.status] || [o.status, 'v-badge'];
     var who = [el('strong', { text: o.buyer.name })];
@@ -99,7 +101,7 @@
     var metas = el('div', { className: 'v-metas' }, [
       meta('clock', [V.timeAgo(o.created_at)]),
       meta('user', who),
-      o.buyer.phone ? meta('phone', [el('a', { href: 'tel:' + o.buyer.phone.replace(/\s/g, ''), text: o.buyer.phone })]) : null,
+      o.buyer.phone ? meta('phone', [el('a', { href: 'tel:' + o.buyer.phone.replace(/\s/g, ''), text: o.buyer.phone })]) : null,   // tel: link opens the phone dialler
       o.fulfilment === 'delivery'
         ? meta('bike', ['Delivery' + (o.delivery_location ? ' to ' + o.delivery_location : '')])
         : meta('bag', ['Pickup / meet-up']),
@@ -125,13 +127,14 @@
     return c;
   }
 
+  // Get my orders for the current tab and draw them
   function load() {
     history.replaceState(null, '', 'orders.html' + (status !== 'active' ? '?status=' + status : '') + location.hash);
     tabs.forEach(function (t) { t.setAttribute('aria-current', String(t.dataset.status === status)); });
     if (!list.children.length) UI.loading(list);
 
     return API.get('/vendor/orders', { status: status }, { full: true }).then(function (res) {
-      var counts = res.meta.counts;
+      var counts = res.meta.counts;   // numbers for the tabs
       tabs.forEach(function (t) {
         var n = counts[t.dataset.status];
         t.textContent = TAB_LABEL[t.dataset.status] + (n ? ' (' + n + ')' : '');
@@ -159,6 +162,7 @@
   document.getElementById('refresh-btn').addEventListener('click', load);
 
   // check for new orders every minute, unless the vendor is typing a pickup code
+  // every 60 seconds (60000 ms)
   setInterval(function () {
     if (document.visibilityState === 'visible' && !(document.activeElement && document.activeElement.name === 'pickup_code')) load();
   }, 60000);

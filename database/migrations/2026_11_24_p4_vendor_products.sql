@@ -6,11 +6,12 @@
 USE campus_platform;
 
 -- items (owner: P4)
+-- ALTER TABLE changes an existing table without losing its data
 ALTER TABLE items
   ADD COLUMN item_condition ENUM('new','like_new','good','fair') NULL AFTER stock,
   ADD COLUMN allow_pickup   TINYINT(1) NOT NULL DEFAULT 1 AFTER item_condition,
   ADD COLUMN allow_delivery TINYINT(1) NOT NULL DEFAULT 0 AFTER allow_pickup,
-  MODIFY COLUMN status ENUM('active','hidden','removed','deleted') NOT NULL DEFAULT 'active';
+  MODIFY COLUMN status ENUM('active','hidden','removed','deleted') NOT NULL DEFAULT 'active';   -- MODIFY changes the allowed values of an existing column
 
 -- vendors (owner: P2, agreed with P4): fields from the "Become a vendor" form
 ALTER TABLE vendors

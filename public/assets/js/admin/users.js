@@ -19,7 +19,7 @@ A.boot('users', function (app) {
     el('label', { class: 'search' }, A.icon('search'), search,
       el('button', { class: 'btn primary sm', type: 'submit', text: 'Search' })),
     type);
-  form.addEventListener('submit', function (e) { e.preventDefault(); state.q = search.value.trim(); state.page = 1; load(); });
+  form.addEventListener('submit', function (e) { e.preventDefault(); state.q = search.value.trim(); state.page = 1; load(); });   // search without reloading the page
   type.addEventListener('change', function () { state.type = type.value; state.page = 1; load(); });
   app.appendChild(form);
 
@@ -27,6 +27,7 @@ A.boot('users', function (app) {
   app.appendChild(tabsBox);
   app.appendChild(out);
 
+  // Get one page of users with the current search and filters
   function load() {
     A.setParams({ q: state.q, status: state.status, type: state.type, page: state.page > 1 ? state.page : '' });
     UI.loading(out);
@@ -65,6 +66,7 @@ A.boot('users', function (app) {
     }, function (err) { UI.empty(out, 'Could not load users', err.message); });
   }
 
+  // Suspend or re-activate (after "Are you sure?")
   function setStatus(u, to, btn) {
     var ask = to === 'suspended'
       ? { title: 'Suspend ' + u.name + '?', text: 'They will be logged out and can\'t sign in until you re-activate them.', ok: 'Suspend', danger: true }

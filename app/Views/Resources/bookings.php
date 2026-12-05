@@ -1,21 +1,26 @@
 
 <?php
 
+// VIEW for "My bookings". BookingController::bookingsPage() fills $upcomingBookings and $bookingHistory, then includes this file.
+// escape = make text safe to print inside HTML (stops XSS)
 function escapeBooking(string $value): string
 {
     return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 }
 
+// '2026-12-05' -> 'Saturday, 05 December 2026'
 function formatBookingDate(string $date): string
 {
     return date('l, d F Y', strtotime($date));
 }
 
+// '14:30:00' -> '2:30 PM'
 function formatBookingTime(string $time): string
 {
     return date('g:i A', strtotime($time));
 }
 
+// status -> words shown on the badge (match = a short switch that returns a value)
 function bookingStatusLabel(string $status): string
 {
     return match ($status) {
@@ -27,6 +32,7 @@ function bookingStatusLabel(string $status): string
     };
 }
 
+// status -> CSS class that colours the badge
 function bookingStatusClass(string $status): string
 {
     return match ($status) {
@@ -38,6 +44,7 @@ function bookingStatusClass(string $status): string
     };
 }
 
+// ?? [] = use an empty list if the controller did not set it
 $upcomingBookings = $upcomingBookings ?? [];
 $bookingHistory = $bookingHistory ?? [];
 
@@ -47,6 +54,7 @@ $historyCount = count($bookingHistory);
 $completedCount = 0;
 $cancelledCount = 0;
 
+// count the history by status for the summary tiles
 foreach ($bookingHistory as $booking) {
 
     if ($booking['status'] === 'completed') {
@@ -223,6 +231,7 @@ foreach ($bookingHistory as $booking) {
                 View and manage your scheduled appointments.
             </p>
 
+            <!-- PHP "alternative syntax" (if: / else: / endif;) mixes PHP and HTML neatly -->
             <?php if (empty($upcomingBookings)): ?>
 
                 <div class="bookings-empty-state">
@@ -245,6 +254,7 @@ foreach ($bookingHistory as $booking) {
 
                 <div class="my-bookings-grid">
 
+                    <!-- one card per upcoming booking -->
                     <?php foreach ($upcomingBookings as $booking): ?>
 
                         <article class="my-booking-card upcoming-card">
@@ -362,6 +372,7 @@ foreach ($bookingHistory as $booking) {
 
                                 <?php endif; ?>
 
+                                <!-- the Cancel button: resources.js reads data-booking-id and POSTs the cancel request -->
                                 <button
                                     type="button"
                                     class="bookings-danger-button"

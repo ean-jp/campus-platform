@@ -15,17 +15,19 @@ use App\Services\Csrf;
  */
 final class VendorController extends VendorBase
 {
+    // GET /vendor/me: every vendor page calls this first to decide what to show
+    // (no shop -> apply page, pending -> "waiting", approved -> dashboard).
     public function me(): void
     {
-        $user = $this->user();
+        $user = $this->user();   // must be logged in (401 otherwise)
         $vendor = $this->findVendor((int) $user['id']);
 
-        $unread = $this->db->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0');
+        $unread = $this->db->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0');   // red number on the bell
         $unread->execute([$user['id']]);
 
         $waiting = 0;
         if ($vendor && $vendor['status'] === 'approved') {
-            $w = $this->db->prepare("SELECT COUNT(*) FROM orders WHERE vendor_id = ? AND status IN ('received','preparing','ready')");
+            $w = $this->db->prepare("SELECT COUNT(*) FROM orders WHERE vendor_id = ? AND status IN ('received','preparing','ready')");   // orders still to finish
             $w->execute([$vendor['id']]);
             $waiting = (int) $w->fetchColumn();
         }
@@ -53,7 +55,7 @@ final class VendorController extends VendorBase
             ] : null,
             'unread_notifications' => (int) $unread->fetchColumn(),
             'waiting_orders'       => $waiting,
-            'csrf_token'           => Csrf::token(),
+            'csrf_token'           => Csrf::token(),   // the page sends this back on every change
         ]);
     }
 
@@ -62,7 +64,7 @@ final class VendorController extends VendorBase
     {
         $user = $this->user();
         $this->requireCsrf();
-        if ($this->findVendor((int) $user['id'])) {
+        if ($this->findVendor((int) $user['id'])) {   // one shop per user
             $this->fail(409, 'ALREADY_APPLIED', 'You already have a vendor request. Check its status on your dashboard.');
         }
 
@@ -71,13 +73,13 @@ final class VendorController extends VendorBase
         $err = [];
         $shop = self::str($in['business_name'] ?? '');
         $type = self::str($in['vendor_type'] ?? '');
-        $phone = preg_replace('/[\s-]/', '', self::str($in['phone'] ?? ''));
+        $phone = preg_replace('/[\s-]/', '', self::str($in['phone'] ?? ''));   // remove spaces and dashes: '024 000-0000' -> '0240000000'
         $location = self::str($in['location'] ?? '');
         $desc = self::str($in['description'] ?? '');
 
         if (mb_strlen($shop) < 2 || mb_strlen($shop) > 120) $err['business_name'] = 'Enter a shop name (2 to 120 characters).';
-        if (!in_array($type, ['student', 'off_campus'], true)) $err['vendor_type'] = 'Choose student seller or off-campus business.';
-        if (!preg_match('/^(\+233|0)\d{9}$/', (string) $phone)) $err['phone'] = 'Enter a Ghana phone number, e.g. 024 000 0000.';
+        if (!in_array($type, ['student', 'off_campus'], true)) $err['vendor_type'] = 'Choose student seller or off-campus business.';   // whitelist
+        if (!preg_match('/^(\+233|0)\d{9}$/', (string) $phone)) $err['phone'] = 'Enter a Ghana phone number, e.g. 024 000 0000.';   // regex: starts with +233 or 0, then exactly 9 digits
         if (mb_strlen($location) < 2 || mb_strlen($location) > 150) $err['location'] = 'Say where buyers can collect from.';
         if (mb_strlen($desc) < 20 || mb_strlen($desc) > 500) $err['description'] = 'Tell the admin a bit more (20 to 500 characters).';
         if (!self::bool($in['agree'] ?? false)) $err['agree'] = 'Please agree to the marketplace rules.';
@@ -90,11 +92,11 @@ final class VendorController extends VendorBase
             "INSERT INTO vendors (user_id, shop_name, vendor_type, location, description, phone, status)
              VALUES (?, ?, ?, ?, ?, ?, 'pending')"
         );
-        $stmt->execute([$user['id'], $shop, $type, $location, $desc, $phone]);
+        $stmt->execute([$user['id'], $shop, $type, $location, $desc, $phone]);   // status is always 'pending': only an admin can approve
         $vendorId = (int) $this->db->lastInsertId();
 
         // Let every admin know there is a request to review.
-        $admins = $this->db->query("SELECT id FROM users WHERE role = 'admin' AND status = 'active'")->fetchAll();
+        $admins = $this->db->query("SELECT id FROM users WHERE role = 'admin' AND status = 'active'")->fetchAll();   // no user input here, so query() is safe
         foreach ($admins as $a) {
             $this->notify((int) $a['id'], 'vendor_request', "New vendor request: $shop", 'admin/vendors.html');
         }
@@ -109,7 +111,7 @@ final class VendorController extends VendorBase
             'description' => $desc,
         ], $user);
 
-        $this->ok(['id' => $vendorId, 'status' => 'pending'], 201);
+        $this->ok(['id' => $vendorId, 'status' => 'pending'], 201);   // 201 = Created
     }
 
     /**
@@ -122,7 +124,7 @@ final class VendorController extends VendorBase
         $token = (string) ($_GET['token'] ?? '');
 
         // Reject missing or forged HMAC tokens before touching the database.
-        if ($id < 1 || $token === '' || !\App\Services\VendorMailService::verifyApprovalToken($id, $token)) {
+        if ($id < 1 || $token === '' || !\App\Services\VendorMailService::verifyApprovalToken($id, $token)) {   // the token is an HMAC signature: it can't be forged without the secret key
             http_response_code(403);
             echo "<!DOCTYPE html><html><body style='font-family:sans-serif;text-align:center;padding:50px;'>
                   <h2 style='color:#ad3537;'>Invalid or expired approval link.</h2>
@@ -162,7 +164,7 @@ final class VendorController extends VendorBase
 
         // Render a clean confirmation page for the admin who clicked the email link.
 
-        $shop = htmlspecialchars($vendor['shop_name'], ENT_QUOTES, 'UTF-8');
+        $shop = htmlspecialchars($vendor['shop_name'], ENT_QUOTES, 'UTF-8');   // escape before putting it in HTML (stops XSS)
         $email = htmlspecialchars($vendor['email'], ENT_QUOTES, 'UTF-8');
         $site = \App\Services\VendorMailService::siteUrl('vendor/index.html');
 
@@ -194,17 +196,19 @@ final class VendorController extends VendorBase
         exit;
     }
 
+    // GET /vendor/stats: numbers for the dashboard tiles. Every query is limited to THIS vendor's shop.
     public function stats(): void
     {
-        $vendor = $this->vendor();
+        $vendor = $this->vendor();   // approved vendors only
         $v = (int) $vendor['id'];
 
-        $q = function (string $sql, array $args = []) {
+        $q = function (string $sql, array $args = []) {   // small helper: prepare + execute in one step
             $s = $this->db->prepare($sql);
             $s->execute($args);
             return $s;
         };
 
+        // CASE WHEN ... adds up only the matching rows; COALESCE(..., 0) turns "nothing" into 0
         $today = $q(
             "SELECT
                 COALESCE(SUM(CASE WHEN status = 'completed' AND DATE(updated_at) = CURDATE() THEN total END), 0) AS sales_today,
@@ -217,6 +221,7 @@ final class VendorController extends VendorBase
             "SELECT SUM(status IN ('active','hidden')) AS listed, SUM(status = 'active' AND stock = 0) AS sold_out
                FROM items WHERE vendor_id = ?", [$v])->fetch();
 
+        // up to 5 products with 5 or fewer left (low-stock warning)
         $low = $q(
             "SELECT i.id, i.name, i.stock, c.name AS category FROM items i JOIN categories c ON c.id = i.category_id
               WHERE i.vendor_id = ? AND i.status = 'active' AND i.stock <= 5
@@ -247,6 +252,7 @@ final class VendorController extends VendorBase
         ]);
     }
 
+    // GET /vendor/categories: list for the "Category" dropdown on the product form.
     public function categories(): void
     {
         $this->user();
@@ -260,7 +266,7 @@ final class VendorController extends VendorBase
         if (!$opens || !$closes) {
             return true;
         }
-        $now = date('H:i:s');
-        return $opens <= $closes ? ($now >= $opens && $now < $closes) : ($now >= $opens || $now < $closes);
+        $now = date('H:i:s');   // current time, e.g. '14:05:00'
+        return $opens <= $closes ? ($now >= $opens && $now < $closes) : ($now >= $opens || $now < $closes);   // second case = shop that closes after midnight
     }
 }

@@ -9,10 +9,11 @@ A.boot('home', function (app, me) {
   app.appendChild(body);
   UI.loading(body);
 
-  API.get('/admin/stats').then(function (s) {
+  API.get('/admin/stats').then(function (s) {   // counts and chart data from the server
     A.clear(body);
     var c = s.counts;
 
+    // One number tile that links to the matching page
     function tile(href, icon, value, label, sub, black) {
       return el('a', { class: 'tile', href: href },
         el('span', { class: 'tile-icon' + (black ? ' black' : '') }, A.icon(icon)),
@@ -29,6 +30,7 @@ A.boot('home', function (app, me) {
     ));
 
     // Things that need an admin
+    // Red bar when something needs the admin, green when all done
     function todo(href, n, one, many, doneText) {
       return n > 0
         ? el('a', { href: href }, A.icon('alert'), el('span', { text: n + ' ' + (n === 1 ? one : many) }), A.icon('arrow-right'))
@@ -41,18 +43,18 @@ A.boot('home', function (app, me) {
 
     // Orders per day: 14 columns
     var days = s.orders_per_day || [];
-    var max = Math.max.apply(null, days.map(function (d) { return d.total; }).concat([1]));
+    var max = Math.max.apply(null, days.map(function (d) { return d.total; }).concat([1]));   // biggest day (at least 1, so we never divide by 0)
     var cols = el('div', { class: 'a-cols', role: 'img', 'aria-label': 'Orders per day for the last 14 days' });
     days.forEach(function (d, i) {
       var dt = new Date(d.date + 'T00:00:00');
       var isToday = i === days.length - 1;
       var bar = el('div', { class: 'bar', title: d.total + ' orders' });
-      bar.style.height = Math.round((d.total / max) * 100) + '%';
+      bar.style.height = Math.round((d.total / max) * 100) + '%';   // bar height as a % of the biggest day
       cols.appendChild(el('div', { class: 'a-col' + (isToday ? ' today' : '') },
         el('span', { class: 'v', text: d.total ? String(d.total) : '' }), bar,
         el('span', { class: 'd', text: isToday ? 'Today' : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) })));
     });
-    var total14 = days.reduce(function (a, d) { return a + d.total; }, 0);
+    var total14 = days.reduce(function (a, d) { return a + d.total; }, 0);   // reduce adds up all 14 days
 
     // Bookings per service: sideways bars
     var svc = s.bookings_per_service || [];

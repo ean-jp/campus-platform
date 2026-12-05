@@ -9,14 +9,16 @@
   'use strict';
 
   var ROOT = API.config.mockBase.replace(/assets\/mock$/, '');
-  var Shop = { root: ROOT, user: null, cartCount: 0 };
+  var Shop = { root: ROOT, user: null, cartCount: 0 };   // one shared object for all shop pages (a 'namespace')
 
   // Base URL for Person 5's Campus Resources module (Ashesi accounts only).
   Shop.resourcesUrl = ROOT + 'resources';
-  Shop.linkEmailUrl = ROOT + 'login.html#link';
+  Shop.linkEmailUrl = ROOT + 'login.html#link';   // where a guest links an Ashesi email
   Shop.providerDashboardUrl = ROOT + 'resources/provider/dashboard';
 
   // ---------------------------------------------------------------- tiny DOM helper
+  // Build an element: el('a', { href: '/x', text: 'Hi' }, child...). Uses textContent and setAttribute,
+  // never innerHTML, so product names typed by users can't inject scripts (XSS).
   function el(tag, props) {
     var n = document.createElement(tag);
     Object.keys(props || {}).forEach(function (k) {
@@ -30,6 +32,7 @@
     for (var i = 2; i < arguments.length; i++) add(n, arguments[i]);
     return n;
   }
+  // Add children: other elements, lists of them, or plain text (always as a text node)
   function add(parent, c) {
     if (c === undefined || c === null || c === false) return;
     if (Array.isArray(c)) c.forEach(function (x) { add(parent, x); });
@@ -40,14 +43,14 @@
   Shop.clear = function (n) { while (n.firstChild) n.removeChild(n.firstChild); return n; };
 
   // ---------------------------------------------------------------- formatting
-  Shop.money = function (n) { return 'GH\u20B5 ' + Number(n).toFixed(2); };
+  Shop.money = function (n) { return 'GH\u20B5 ' + Number(n).toFixed(2); };   // 12.5 -> 'GH₵ 12.50' (\u20B5 is the cedi sign written as a code)
   Shop.date = function (iso) {
     if (!iso) return '';
-    var d = new Date(String(iso).replace(' ', 'T'));
+    var d = new Date(String(iso).replace(' ', 'T'));   // MySQL '2026-12-05 14:00:00' -> a JS Date
     return isNaN(d) ? iso : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   };
   Shop.imgSrc = function (path) { return path ? ROOT + path.replace(/^\/+/, '') : ROOT + 'assets/images/placeholder.svg'; };
-  Shop.params = function () {
+  Shop.params = function () {   // the ?key=value parts of the address, as an object
     var out = {};
     new URLSearchParams(location.search).forEach(function (v, k) { out[k] = v; });
     return out;
@@ -61,9 +64,10 @@
   };
   var STATUS = { received: 'Received', preparing: 'Preparing', ready: 'Ready', completed: 'Completed', cancelled: 'Cancelled' };
   Shop.statusBadge = function (s) { return el('span', { class: 'badge status-' + s, text: STATUS[s] || s }); };
-  Shop.stars = function (n) { n = Math.round(n || 0); return '\u2605\u2605\u2605\u2605\u2605'.slice(0, n) + '\u2606\u2606\u2606\u2606\u2606'.slice(0, 5 - n); };
+  Shop.stars = function (n) { n = Math.round(n || 0); return '\u2605\u2605\u2605\u2605\u2605'.slice(0, n) + '\u2606\u2606\u2606\u2606\u2606'.slice(0, 5 - n); };   // 4 -> '★★★★☆'
 
   // ---------------------------------------------------------------- user + cart badge
+  // Who is logged in? (GET /me). Fails quietly for visitors.
   function loadUser() {
     return API.get('/me', null, { silent: true, noRedirect: true }).then(function (data) {
       // AuthController::me() wraps in { user: {...} } with 'name' instead of 'full_name'
@@ -80,12 +84,13 @@
     }, function () { Shop.user = null; });
   }
   Shop.isGuest = function () { return !!Shop.user && Shop.user.account_type === 'guest'; };
-  Shop.isAshesi = function () { return !!Shop.user && Shop.user.account_type === 'ashesi'; };
+  Shop.isAshesi = function () { return !!Shop.user && Shop.user.account_type === 'ashesi'; };   // Ashesi accounts see Campus Resources; the SERVER still blocks guests
 
   Shop.isProvider = function () {
     return !!Shop.user && Shop.user.role === 'provider';
   };
 
+  // students book appointments; providers run them, so they get their dashboard instead
   Shop.canBookResources = function () {
     return Shop.isAshesi() && !Shop.isProvider();
   };
@@ -100,6 +105,7 @@
   };
 
   // ---------------------------------------------------------------- header + bottom menu
+  // Draw the shared header (logo, menu, cart, profile) and the phone bottom menu
   Shop.chrome = function (active) {
     var links = [
       ['home', 'Home', 'home', 'index.html'],
@@ -110,7 +116,7 @@
     links.forEach(function (l) {
       nav.appendChild(el('a', { href: Shop.url(l[3]), 'aria-current': active === l[0] ? 'page' : false }, Shop.icon(l[2]), l[1]));
     });
-    if (Shop.canBookResources()) nav.appendChild(el('a', { href: Shop.resourcesUrl, 'aria-current': active === 'resources' ? 'page' : false }, Shop.icon('clock'), 'Resources'));
+    if (Shop.canBookResources()) nav.appendChild(el('a', { href: Shop.resourcesUrl, 'aria-current': active === 'resources' ? 'page' : false }, Shop.icon('clock'), 'Resources'));   // Resources link only for Ashesi students
 
     if (Shop.isProvider()) {
       nav.appendChild(el('a', {
@@ -124,6 +130,7 @@
     var cartBtn = el('a', { class: 'btn ghost', href: Shop.url('cart.html'), 'aria-label': 'Cart' }, Shop.icon('bag'), el('span', { class: 'btn-label', text: 'Cart' }), count);
     count.style.cssText = 'margin-left:2px';
 
+    // Light/dark mode button
     function makeThemeBtn(isMenu) {
       var dark = UI.getTheme() === 'dark';
       var ic = Shop.icon(dark ? 'sun' : 'moon');
@@ -147,6 +154,7 @@
       return btn;
     }
 
+    // Right side of the header: profile menu when logged in, otherwise "Sign in"
     var who;
     if (Shop.user) {
       var initials = (Shop.user.full_name || '?').split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase();
@@ -176,7 +184,7 @@
           class: 'profile-item danger', type: 'button', role: 'menuitem',
           on: {
             click: function () {
-              API.post('/auth/logout', {}, { silent: true, noRedirect: true }).finally(function () {
+              API.post('/auth/logout', {}, { silent: true, noRedirect: true }).finally(function () {   // finally runs whether logout worked or not
                 location.href = ROOT + 'login.html';
               });
             }
@@ -185,13 +193,13 @@
       );
       var wrap = el('div', { class: 'profile-menu' }, avatarBtn, dropdown);
       avatarBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
+        e.stopPropagation();   // stop this click reaching the document listener below (which closes the menu)
         var open = dropdown.hidden;
         dropdown.hidden = !open;
         avatarBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
       });
       document.addEventListener('click', function (e) {
-        if (!wrap.contains(e.target) && !dropdown.hidden) {
+        if (!wrap.contains(e.target) && !dropdown.hidden) {   // click outside the menu closes it
           dropdown.hidden = true;
           avatarBtn.setAttribute('aria-expanded', 'false');
         }
@@ -224,6 +232,7 @@
   };
 
   // ---------------------------------------------------------------- reusable pieces
+  // POST /cart/items, then update the red cart number
   Shop.addToCart = function (itemId, btn, qty) {
     return UI.run(btn, function () { return API.post('/cart/items', { item_id: itemId, quantity: qty || 1 }); }, 'Adding\u2026').then(function (cart) {
       UI.success('Added to cart');
@@ -232,6 +241,7 @@
     }, function () { /* toast already shown by api.js */ });
   };
 
+  // One product card (photo, name, price, shop, Add to cart)
   Shop.itemCard = function (it) {
     var href = Shop.url('item.html', { id: it.id });
     var tag = !it.in_stock ? el('span', { class: 'tag sold', text: 'Sold out' }) : el('span', { class: 'tag', text: it.vendor.is_open ? 'Open now' : 'Closed' });
@@ -257,6 +267,7 @@
   };
 
   // Simple confirm/prompt dialog built on the kit's .modal classes.
+  // A pop-up box with Cancel / OK; Escape or clicking outside closes it
   Shop.modal = function (opts) {
     var prev = document.activeElement;
     var close = function () { back.remove(); if (prev && prev.focus) prev.focus(); };
@@ -275,6 +286,7 @@
     return { close: close };
   };
 
+  // Page links: ← 1 … 4 5 6 … 10 →
   Shop.pager = function (meta, page, params) {
     if (!meta || meta.total_pages <= 1) return document.createDocumentFragment();   // nothing to show
     var box = el('nav', { class: 'shop-pager', 'aria-label': 'Pages' });
@@ -289,6 +301,7 @@
     return box;
   };
 
+  // Get a CSRF token and keep it in <meta name="csrf-token"> so api.js can send it
   function ensureCsrf() {
     if (API.config.mock || !Shop.user) return Promise.resolve();
     return API.get('/auth/csrf', null, { silent: true, noRedirect: true }).then(function (d) {
@@ -317,6 +330,7 @@
     });
   };
 
+  // Start a shop page: who is logged in -> header -> cart count -> run the page's own code (main)
   Shop.boot = function (active, main) {
     var app = document.getElementById('app');
     return loadUser().then(function () {
@@ -325,7 +339,7 @@
       ensureCsrf();
       if (Shop.user || API.config.mock) Shop.refreshCart(); else Shop.setCartCount(0);
       UI.loading(app);
-      return Promise.resolve(main(app)).catch(function (err) {
+      return Promise.resolve(main(app)).catch(function (err) {   // any error inside the page shows a friendly message instead of a blank page
         if (err && err.name === 'ApiError') UI.empty(app, 'Could not load this page', err.message, { label: 'Back to shop', href: Shop.url('index.html') });
         else { if (g.console) console.error(err); UI.empty(app, 'Something went wrong', 'Please refresh the page.'); }
       });

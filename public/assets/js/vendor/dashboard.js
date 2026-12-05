@@ -4,8 +4,8 @@
   'use strict';
 
   var el = V.el, icon = V.icon;
-  function $(id) { return document.getElementById(id); }
-  function set(id, text) { $(id).textContent = text; }
+  function $(id) { return document.getElementById(id); }   // short helper (like jQuery's $)
+  function set(id, text) { $(id).textContent = text; }   // textContent: safe, never runs HTML
 
   function hello(first) {
     var h = new Date().getHours();
@@ -14,6 +14,7 @@
 
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
 
+  // Top banner: greeting, open/closed, waiting orders, low stock
   function showHero(me, stats) {
     var v = me.vendor;
     set('hero-pill', 'Approved ' + (v.vendor_type === 'off_campus' ? 'vendor' : 'student vendor') + ' · ' + v.shop_name);
@@ -31,11 +32,12 @@
     set('trust-rating', stats.rating.average ? stats.rating.average + ' from ' + plural(stats.rating.reviews, 'review', 'reviews') : 'No reviews yet');
   }
 
+  // The four number tiles
   function showTiles(s) {
     set('t-sales', V.money(s.today.sales));
     var y = s.today.sales_yesterday, note = $('t-sales-note');
     if (y > 0) {
-      var pct = Math.round((s.today.sales - y) / y * 100);
+      var pct = Math.round((s.today.sales - y) / y * 100);   // % change from yesterday
       note.textContent = (pct >= 0 ? '▲ ' : '▼ ') + Math.abs(pct) + '% vs yesterday';
       note.className = 'v-tile-note' + (pct >= 0 ? ' up' : '');
     } else {
@@ -51,6 +53,7 @@
 
   var BADGE = { received: ['New', 'v-badge new'], preparing: ['Preparing', 'v-badge preparing'], ready: ['Ready', 'v-badge ready'] };
 
+  // List of orders still to handle (first 4)
   function showWaiting(orders) {
     var box = $('waiting-list');
     box.textContent = '';
@@ -73,6 +76,7 @@
     box.appendChild(ul);
   }
 
+  // Products with 5 or fewer left
   function showLow(items) {
     var box = $('low-list');
     box.textContent = '';
@@ -92,12 +96,13 @@
     box.appendChild(ul);
   }
 
+  // Best sellers this week, as product cards
   function showBest() {
     var grid = $('best-grid');
     UI.loading(grid);
     return API.get('/vendor/items', { status: 'active' }).then(function (items) {
       grid.textContent = '';
-      items.sort(function (a, b) { return b.sold_week - a.sold_week; });
+      items.sort(function (a, b) { return b.sold_week - a.sold_week; });   // most sold first
       if (!items.length) return UI.empty(grid, 'No products on sale', 'Add a product to start selling.');
       items.slice(0, 4).forEach(function (it) {
         grid.appendChild(V.productCard(it, { onToggle: function (x, b) { V.toggleVisibility(x, b, showBest); } }));
@@ -106,8 +111,8 @@
   }
 
   UI.loading($('waiting-list'));
-  V.boot().then(function (me) {
-    return Promise.all([API.get('/vendor/stats'), API.get('/vendor/orders', { status: 'active' })]).then(function (r) {
+  V.boot().then(function (me) {   // approved vendors only; then load the numbers
+    return Promise.all([API.get('/vendor/stats'), API.get('/vendor/orders', { status: 'active' })]).then(function (r) {   // both requests at the same time
       showHero(me, r[0]);
       showTiles(r[0]);
       showWaiting(r[1]);

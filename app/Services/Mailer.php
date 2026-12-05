@@ -27,8 +27,9 @@ use App\Core\Env;
  */
 final class Mailer
 {
-    private static string $lastError = '';
+    private static string $lastError = '';   // why the last send failed (shown on the test page)
 
+    // Which way to send mail, from MAIL_DRIVER in .env. Unknown values fall back to smtp.
     public static function driver(): string
     {
         $d = strtolower(trim((string) Env::get('MAIL_DRIVER', 'smtp')));
@@ -40,17 +41,20 @@ final class Mailer
         return self::$lastError;
     }
 
+    // Send one email. Returns true/false and never throws, so a mail problem can't crash a request.
     public static function send(string $to, string $name, string $subject, string $html, string $text = ''): bool
     {
         self::$lastError = '';
-        if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {   // check the address is a real email format first
             return self::fail('Invalid recipient address.');
         }
+        // no plain-text version given: make one by removing the HTML tags
         if ($text === '') {
             $text = trim(html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8'));
         }
 
         try {
+            // send using the chosen driver
             switch (self::driver()) {
                 case 'brevo':
                     return self::viaBrevo($to, $name, $subject, $html, $text);
@@ -79,6 +83,7 @@ final class Mailer
             return self::fail('The PHP cURL extension is not available on this host.');
         }
 
+        // the email as JSON, in the shape Brevo's API expects
         $payload = [
             'sender'      => ['name' => (string) Env::get('MAIL_FROM_NAME', 'Campus Platform'), 'email' => $from],
             'to'          => [['email' => $to, 'name' => $name !== '' ? $name : $to]],
@@ -87,6 +92,7 @@ final class Mailer
             'textContent' => $text,
         ];
 
+        // cURL = PHP's way to make an HTTPS request to another server (here: Brevo's API)
         $ch = curl_init((string) Env::get('BREVO_API_URL', 'https://api.brevo.com/v3/smtp/email'));
         curl_setopt_array($ch, [
             CURLOPT_POST           => true,
@@ -96,12 +102,12 @@ final class Mailer
             CURLOPT_HTTPHEADER     => [
                 'accept: application/json',
                 'content-type: application/json',
-                'api-key: ' . $key,
+                'api-key: ' . $key,   // secret key from .env proves it's us
             ],
             CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
         ]);
-        $body   = curl_exec($ch);
-        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $body   = curl_exec($ch);   // send the request and get the reply
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);   // HTTP status of the reply (2xx = success)
         $err    = curl_error($ch);
         curl_close($ch);
 
@@ -130,6 +136,7 @@ final class Mailer
         }
 
         $base     = defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2);
+        // PHPMailer is installed with Composer; its autoloader lives in vendor/
         $autoload = $base . '/vendor/autoload.php';
         if (!is_file($autoload)) {
             return self::fail('PHPMailer is not installed. Run "composer install" in ' . $base);
@@ -139,12 +146,13 @@ final class Mailer
         $encryption = strtolower(trim((string) Env::get('MAIL_ENCRYPTION', 'tls')));
 
         $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
-        $mail->isSMTP();
+        $mail->isSMTP();   // send through an SMTP server (e.g. Gmail)
         $mail->Host    = $host;
         $mail->Port    = (int) Env::get('MAIL_PORT', '587');
         $mail->Timeout = 15;
         $mail->CharSet = 'UTF-8';
 
+        // encrypt the connection: ssl = port 465, tls/STARTTLS = port 587
         if ($encryption === 'ssl' || $encryption === 'smtps') {
             $mail->SMTPSecure = \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS;
         } elseif ($encryption === 'none' || $encryption === '') {
@@ -157,7 +165,7 @@ final class Mailer
         $mail->SMTPAuth = $user !== '';
         if ($mail->SMTPAuth) {
             $mail->Username = $user;
-            $mail->Password = (string) Env::get('MAIL_PASS', '');
+            $mail->Password = (string) Env::get('MAIL_PASS', '');   // password from .env (a Gmail app password), never in the code
         }
 
         $mail->setFrom($from, (string) Env::get('MAIL_FROM_NAME', 'Campus Platform'));
@@ -165,11 +173,12 @@ final class Mailer
         $mail->isHTML(true);
         $mail->Subject = $subject;
         $mail->Body    = $html;
-        $mail->AltBody = $text;
+        $mail->AltBody = $text;   // plain-text version for mail apps that do not show HTML
         $mail->send();
         return true;
     }
 
+    // Remember the reason, log it for developers, and report failure.
     private static function fail(string $reason): bool
     {
         self::$lastError = $reason;

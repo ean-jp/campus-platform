@@ -1,3 +1,5 @@
+// Person 5: the booking page calendar. Loads free slots for a month, lets the student pick a day and time,
+// then books it with a POST. The SERVER stops double booking; this file only shows what is free.
 "use strict";
 
 // Site root taken from this script's own URL, so it works in any folder.
@@ -17,7 +19,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
     }
 
-    const serviceId = Number(app.dataset.serviceId);
+    const serviceId = Number(app.dataset.serviceId);   // from data-service-id on <main>, printed by booking.php
     const serviceName = app.dataset.serviceName;
 
     // ==========================================
@@ -61,6 +63,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const currentYear = today.getUTCFullYear();
     const currentMonth = today.getUTCMonth() + 1;
 
+    // "State": the page remembers what the student picked in these variables
     let selectedYear = currentYear;
     let selectedMonth = currentMonth;
 
@@ -77,21 +80,22 @@ document.addEventListener("DOMContentLoaded", function () {
     let isLoading = false;
     let bookingCompleted = false;
 
-    let availabilityRequestId = 0;
+    let availabilityRequestId = 0;   // counts requests so an old, slow answer can't overwrite a newer one
 
     // ==========================================
     // API REQUEST HELPER
     // ==========================================
 
+    // Shared fetch helper: sends the session cookie, reads JSON, turns errors into exceptions
     async function apiRequest(url, options = {}) {
 
         const response = await fetch(url, {
 
-            ...options,
+            ...options,   // spread: copy every setting the caller passed in
 
             credentials: "same-origin",
 
-            cache: "no-store",
+            cache: "no-store",   // always fresh data (slots change all the time)
 
             headers: {
                 "Accept": "application/json",
@@ -99,7 +103,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         });
 
-        if (response.status === 401) {
+        if (response.status === 401) {   // session expired: go to login
 
             redirectToLogin();
 
@@ -130,18 +134,19 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const error = new Error(message);
 
-            error.status = response.status;
+            error.status = response.status;   // keep the HTTP status, e.g. 409 = slot already taken
 
             throw error;
         }
 
-        return result.data;
+        return result.data;   // success: just the "data" part of { success, data }
     }
 
     // ==========================================
     // AUTHENTICATION
     // ==========================================
 
+    // Go to the login page and come back here afterwards (?next=)
     function redirectToLogin() {
 
         const next =
@@ -153,6 +158,7 @@ document.addEventListener("DOMContentLoaded", function () {
             encodeURIComponent(next);
     }
 
+    // Fill in the student's name and email from GET /auth/me (read-only on the form)
     async function loadStudentDetails() {
 
         const data = await apiRequest(
@@ -181,6 +187,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // CSRF SECURITY
     // ==========================================
 
+    // Get this session's CSRF token; it is sent in the X-CSRF-Token header when booking
     async function getCsrfToken() {
 
         const data = await apiRequest(
@@ -201,6 +208,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // LOAD SERVICE PROVIDERS
     // ==========================================
 
+    // Fill the "Staff" dropdown ("Anyone" + each provider of this service)
     async function loadProviders() {
 
         providerSelect.disabled = true;
@@ -209,7 +217,7 @@ document.addEventListener("DOMContentLoaded", function () {
             `${BASE}/api/v1/resources/services/${serviceId}/providers`
         );
 
-        providerSelect.replaceChildren();
+        providerSelect.replaceChildren();   // remove the old options
 
         const anyoneOption = document.createElement("option");
 
@@ -237,16 +245,19 @@ document.addEventListener("DOMContentLoaded", function () {
     // DATE AND TIME FORMATTING
     // ==========================================
 
+    // 5 -> "05"
     function padNumber(number) {
 
         return String(number).padStart(2, "0");
     }
 
+    // (2026, 12, 5) -> "2026-12-05", the same format the server uses
     function formatDateKey(year, month, day) {
 
         return `${year}-${padNumber(month)}-${padNumber(day)}`;
     }
 
+    // "2026-12-05" -> "Saturday 5 December 2026" in Ghana time (Intl = built-in date formatting)
     function formatDisplayDate(dateString) {
 
         const date = new Date(
@@ -264,6 +275,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }).format(date);
     }
 
+    // "14:30:00" -> "2:30 PM"
     function formatTime(timeString) {
 
         const parts = timeString.split(":");
@@ -278,6 +290,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return `${displayHours}:${padNumber(minutes)} ${period}`;
     }
 
+    // length of a slot in minutes
     function calculateDuration(startTime, endTime) {
 
         const start = startTime.split(":").map(Number);
@@ -296,6 +309,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // CALENDAR SELECTORS
     // ==========================================
 
+    // Fill the month and year dropdowns
     function initializeCalendarSelectors() {
 
         yearSelect.replaceChildren();
@@ -354,9 +368,10 @@ document.addEventListener("DOMContentLoaded", function () {
     // LOAD MONTHLY AVAILABILITY
     // ==========================================
 
+    // GET the free slots for the chosen month (and staff member), then redraw the calendar
     async function loadMonthlyAvailability() {
 
-        const requestId = ++availabilityRequestId;
+        const requestId = ++availabilityRequestId;   // number this request
 
         isLoading = true;
 
@@ -374,7 +389,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const month =
             `${selectedYear}-${padNumber(selectedMonth)}`;
 
-        const query = new URLSearchParams({
+        const query = new URLSearchParams({   // builds ?month=2026-12&provider_id=3 safely
             month: month
         });
 
@@ -395,14 +410,14 @@ document.addEventListener("DOMContentLoaded", function () {
 
             // Ignore outdated responses.
 
-            if (requestId !== availabilityRequestId) {
+            if (requestId !== availabilityRequestId) {   // a newer request was started: ignore this old answer
                 return;
             }
 
             monthlyAvailability =
                 data.availability || {};
 
-            availableDates = new Set(
+            availableDates = new Set(   // a Set makes "is this date free?" a fast check
                 data.available_dates || []
             );
 
@@ -439,7 +454,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             showFeedback(error.message, "error");
 
-        } finally {
+        } finally {   // runs whether the request worked or failed
 
             if (requestId === availabilityRequestId) {
 
@@ -454,6 +469,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // GENERATE CALENDAR
     // ==========================================
 
+    // Draw the month grid: free days are clickable buttons, others are disabled
     function renderCalendar() {
 
         calendarDays.replaceChildren();
@@ -506,7 +522,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 day
             );
 
-            const isAvailable =
+            const isAvailable =   // free AND not in the past
                 availableDates.has(dateKey) &&
                 dateKey >= todayKey;
 
@@ -516,13 +532,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
             button.className = "calendar-day";
 
-            button.textContent = String(day);
+            button.textContent = String(day);   // textContent: never HTML
 
             button.dataset.date = dateKey;
 
             button.setAttribute(
                 "aria-label",
-                formatDisplayDate(dateKey) +
+                formatDisplayDate(dateKey) +   // aria-label: screen readers say the full date and whether it is free
                 (isAvailable ? ", available" : ", unavailable")
             );
 
@@ -575,6 +591,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // SELECT APPOINTMENT DATE
     // ==========================================
 
+    // A free day was clicked: remember it and show its times
     function selectDate(dateKey) {
 
         if (
@@ -605,6 +622,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // DISPLAY AVAILABLE APPOINTMENT TIMES
     // ==========================================
 
+    // Show a button for each free time on the chosen day
     function renderTimeSlots() {
 
         timeSlots.replaceChildren();
@@ -709,6 +727,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // SELECT APPOINTMENT TIME
     // ==========================================
 
+    // A time was clicked: remember it and update the summary
     function selectTimeSlot(slot) {
 
         if (
@@ -732,6 +751,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // RESET DATE AND TIME SELECTION
     // ==========================================
 
+    // Clear the chosen day and time (e.g. after changing month)
     function resetSelection() {
 
         selectedDate = null;
@@ -751,6 +771,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // APPOINTMENT SUMMARY
     // ==========================================
 
+    // The summary box: service, staff, date, time, length
     function updateSummary() {
 
         summaryService.textContent = serviceName;
@@ -802,6 +823,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // BOOKING BUTTON STATE
     // ==========================================
 
+    // "Book" only works when a day and a time are chosen and nothing is loading
     function updateBookingButton() {
 
         bookAppointment.disabled =
@@ -814,6 +836,7 @@ document.addEventListener("DOMContentLoaded", function () {
             bookingCompleted;
     }
 
+    // Freeze the controls while the booking is being sent
     function lockBookingControls(locked) {
 
         providerSelect.disabled = locked;
@@ -831,6 +854,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // USER FEEDBACK
     // ==========================================
 
+    // Green / orange / red message box (textContent only)
     function showFeedback(message, type = "success") {
 
         bookingFeedback.hidden = false;
@@ -861,6 +885,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // SUBMIT APPOINTMENT BOOKING
     // ==========================================
 
+    // Book the chosen slot: confirm, then POST with the CSRF token
     async function submitBooking() {
 
         if (
@@ -876,7 +901,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const slotId = selectedSlot.slot_id;
 
-        const confirmation = window.confirm(
+        const confirmation = window.confirm(   // the browser's OK / Cancel box
 
             `Confirm your ${serviceName} appointment?\n\n` +
 
@@ -905,20 +930,20 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const result = await apiRequest(
 
-                `${BASE}/api/v1/resources/slots/${slotId}/book`,
+                `${BASE}/api/v1/resources/slots/${slotId}/book`,   // the server marks the slot taken only if it is still free
 
                 {
                     method: "POST",
 
                     headers: {
-                        "X-CSRF-Token": csrfToken
+                        "X-CSRF-Token": csrfToken   // proves the request comes from our own page
                     }
                 }
             );
 
             bookingCompleted = true;
 
-            if (result.email_sent === true) {
+            if (result.email_sent === true) {   // the booking stands even if the email failed
 
                 showFeedback(
 
@@ -965,7 +990,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             lockBookingControls(false);
 
-            if (error.status === 409) {
+            if (error.status === 409) {   // 409 = someone else booked it a moment ago: reload the free slots
 
                 await loadMonthlyAvailability();
 
@@ -1136,6 +1161,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // INITIALIZE APPLICATION
     // ==========================================
 
+    // START: check the service id, draw an empty calendar, then load the student, staff and free slots
     async function initializeApplication() {
 
         if (!Number.isInteger(serviceId) || serviceId < 1) {
@@ -1156,7 +1182,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         try {
 
-            await Promise.all([
+            await Promise.all([   // both requests at the same time
 
                 loadStudentDetails(),
 

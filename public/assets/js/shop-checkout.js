@@ -1,7 +1,7 @@
 /* Checkout (FR5.5, FR5.6, FR8): food can be pickup or delivery, guests must give a phone, pay on delivery. */
 Shop.boot('cart', function (app) {
   var el = Shop.el;
-  var SPOTS = ['Hostel A', 'Hostel B', 'Hostel C', 'Hostel D', 'Library', 'Engineering block', 'Business block', 'Student centre', 'Main gate'];
+  var SPOTS = ['Hostel A', 'Hostel B', 'Hostel C', 'Hostel D', 'Library', 'Engineering block', 'Business block', 'Student centre', 'Main gate'];   // campus delivery points for the dropdown
 
   return API.get('/cart').then(function (cart) {
     Shop.clear(app);
@@ -9,7 +9,7 @@ Shop.boot('cart', function (app) {
     if (!cart.groups.length) { UI.empty(app, 'Your cart is empty', 'Add something before checking out.', { label: 'Browse the shop', href: Shop.url('browse.html') }); return; }
     if (cart.has_problems) { UI.empty(app, 'Fix your cart first', 'Some items are sold out or unavailable.', { label: 'Back to cart', href: Shop.url('cart.html') }); return; }
 
-    var guest = Shop.isGuest();
+    var guest = Shop.isGuest();   // guests must give a phone number (the server checks this too)
     var fulfilment = 'pickup';
 
     var spot = el('select', { class: 'select', id: 'spot', name: 'delivery_spot' }, el('option', { value: '' }, 'Choose a location'), SPOTS.map(function (s) { return el('option', { value: s }, s); }));
@@ -35,6 +35,7 @@ Shop.boot('cart', function (app) {
       el('h3', { text: 'How would you like it?' }), fulfil, el('div', { style: 'height:16px' }), spotField, phoneField,
       el('h3', { style: 'margin-top:8px', text: 'Payment' }), pay, el('div', { style: 'height:22px' }), submit);
 
+    // Place order: quick checks here, then POST /checkout. The server re-checks everything and works out the prices.
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       UI.fieldErrors(form, null);
@@ -42,11 +43,11 @@ Shop.boot('cart', function (app) {
       if (fulfilment === 'delivery' && !spot.value) errors.delivery_spot = 'Choose where on campus we should deliver.';
       if (guest && !phone.value.trim()) errors.contact_phone = 'Guests must enter a phone number.';
       if (Object.keys(errors).length) { UI.fieldErrors(form, errors); return; }
-      var body = { fulfilment: fulfilment, payment_method: 'pay_on_delivery' };
+      var body = { fulfilment: fulfilment, payment_method: 'pay_on_delivery' };   // no prices are sent; the server uses database prices
       if (fulfilment === 'delivery') body.delivery_spot = spot.value;
       if (phone.value.trim()) body.contact_phone = phone.value.trim();
       UI.run(submit, function () { return API.post('/checkout', body); }, 'Placing order…').then(function (res) {
-        try { sessionStorage.setItem('last-checkout', JSON.stringify(res)); } catch (x) { /* ignore */ }
+        try { sessionStorage.setItem('last-checkout', JSON.stringify(res)); } catch (x) { /* ignore */ }   // keep the reply for the confirmation page
         Shop.setCartCount(0);
         location.href = Shop.url('confirmation.html');
       }, function (err) {

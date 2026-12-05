@@ -2,17 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- viewport: makes the page fit phone screens (responsive design) -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Cart · Campus Platform</title>
     <link rel="icon" href="../assets/images/ashesi-logo.png">
+  <!-- web fonts from Google Fonts -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Poppins:wght@400;500;600&display=swap">
+  <!-- styles.css = the shared design kit (colours, buttons, forms) used by every page -->
   <link rel="stylesheet" href="../assets/css/styles.css">
   <link rel="stylesheet" href="../assets/css/shop.css">
 </head>
 <body>
   <!-- header, bottom menu and toasts are added by shop-common.js -->
+  <!-- #app is empty on purpose: this page's JavaScript fetches data from the API and builds the content here -->
   <main class="container page" id="app"><noscript>This page needs JavaScript.</noscript></main>
 
+  <!-- scripts load at the end so the HTML is ready first; ui.js and api.js (helpers) must come before the page's own script -->
   <script src="../assets/js/ui.js"></script>
   <script src="../assets/js/api.js"></script>
   <script src="../assets/js/shop-common.js"></script>

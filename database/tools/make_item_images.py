@@ -22,6 +22,7 @@ BG = {
 }
 
 # ------------------------------------------------------------------ helpers
+# Small drawing helpers: each returns a piece of SVG text (shapes for the product pictures)
 def shadow(cx=400, cy=470, rx=210, ry=26):
     return f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="#000" opacity=".10"/>'
 
@@ -59,6 +60,7 @@ def glass(x, w, top, bottom, fill, taper=40):
     return path(f'M{x} {top} h{w} l-{taper//2} {bottom-top} h-{w-taper} z', fill=fill)
 
 # ------------------------------------------------------------------ motifs
+# Motifs: combine the helpers into one picture per food or product
 def drumstick(x, y, rot=0):
     return (f'<g transform="translate({x} {y}) rotate({rot})">'
             + ell(0, 0, 70, 45, '#B5651D') + ell(-10, -10, 50, 25, '#C9792B')

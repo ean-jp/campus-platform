@@ -21,6 +21,7 @@ UPDATE items SET item_condition = 'good', allow_pickup = 1, allow_delivery = 0, 
 UPDATE items SET item_condition = 'new', stock = 3 WHERE id = 35;                                           -- running low
 
 -- a few extra products in other categories, so it looks like a real student seller
+-- remove this file's own rows first, so it can be run again safely
 DELETE FROM order_items WHERE order_id >= 9001;
 DELETE FROM orders WHERE id >= 9001;
 DELETE FROM items WHERE id BETWEEN 101 AND 110;

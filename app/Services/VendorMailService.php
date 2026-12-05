@@ -18,8 +18,9 @@ final class VendorMailService
     /** Full link to a page. APP_URL in .env wins; otherwise built from the current request. */
     public static function siteUrl(string $path = ''): string
     {
-        $root = rtrim(trim((string) Env::get('APP_URL', '')), '/');
+        $root = rtrim(trim((string) Env::get('APP_URL', '')), '/');   // e.g. https://campus.example.com, set in .env
         if ($root === '') {
+            // no APP_URL: build it from this request (http or https + the host name)
             $proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
             $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
             $root = "{$proto}://{$host}" . (defined('APP_BASE') ? APP_BASE : '');
@@ -30,6 +31,7 @@ final class VendorMailService
     /** Secret used to sign approval links. Empty means nothing is configured. */
     private static function secret(): string
     {
+        // use the first secret that is set in .env
         foreach (['APP_KEY', 'BREVO_API_KEY', 'MAIL_PASS'] as $key) {
             $value = trim((string) Env::get($key, ''));
             if ($value !== '') {
@@ -43,13 +45,15 @@ final class VendorMailService
     public static function generateApprovalToken(int $vendorId): string
     {
         $secret = self::secret() ?: bin2hex(random_bytes(32)); // never a guessable default
+        // HMAC = a signature made from the vendor id + a secret key.
+        // Only the server knows the secret, so nobody can make a valid approve link for another shop by changing the id.
         return hash_hmac('sha256', "approve_vendor_{$vendorId}", $secret);
     }
 
     /** Validate HMAC approval token */
     public static function verifyApprovalToken(int $vendorId, string $token): bool
     {
-        return self::secret() !== '' && hash_equals(self::generateApprovalToken($vendorId), $token);
+        return self::secret() !== '' && hash_equals(self::generateApprovalToken($vendorId), $token);   // re-make the signature and compare it safely with the one in the link
     }
 
     /**
@@ -66,15 +70,17 @@ final class VendorMailService
     public static function sendApplicationReceivedAdmin(array $vendor, array $user): bool
     {
         $adminEmail = (string) (Env::get('ADMIN_EMAIL') ?: Env::get('MAIL_FROM') ?: Env::get('MAIL_USER') ?: '');
+        // htmlspecialchars turns < > " ' & into safe codes, so text typed by a user can't inject HTML/scripts into the email (XSS)
         $shopName   = htmlspecialchars($vendor['shop_name'] ?? 'Shop', ENT_QUOTES, 'UTF-8');
         $userName   = htmlspecialchars($user['name'] ?? $user['full_name'] ?? 'Applicant', ENT_QUOTES, 'UTF-8');
         $userEmail  = htmlspecialchars($user['email'] ?? '', ENT_QUOTES, 'UTF-8');
         $phone      = htmlspecialchars($vendor['phone'] ?? 'N/A', ENT_QUOTES, 'UTF-8');
         $location   = htmlspecialchars($vendor['location'] ?? 'N/A', ENT_QUOTES, 'UTF-8');
         $type       = ($vendor['vendor_type'] ?? '') === 'student' ? 'Student Seller' : 'Off-Campus Business';
-        $desc       = nl2br(htmlspecialchars($vendor['description'] ?? '', ENT_QUOTES, 'UTF-8'));
+        $desc       = nl2br(htmlspecialchars($vendor['description'] ?? '', ENT_QUOTES, 'UTF-8'));   // nl2br turns line breaks into <br> AFTER escaping, so only our own tags are added
 
         $vendorId    = (int) $vendor['id'];
+        // the one-click Approve link carries the vendor id + its signed token
         $token       = self::generateApprovalToken($vendorId);
         $approveUrl  = self::siteUrl("api/v1/vendor/approve?id={$vendorId}&token={$token}");
 
@@ -175,6 +181,7 @@ final class VendorMailService
         string $fulfilment
     ): bool {
         // Format numeric totals as GH₵ strings so callers can pass float or formatted text.
+        // number_format(12.5, 2) -> '12.50'
         $totalText = is_numeric($total) ? 'GH₵ ' . number_format((float) $total, 2) : (string) $total;
         $shop = htmlspecialchars($shopName, ENT_QUOTES, 'UTF-8');
         $buyer = htmlspecialchars($buyerName, ENT_QUOTES, 'UTF-8');
@@ -183,6 +190,7 @@ final class VendorMailService
 
         // Build itemized rows with quantity, item name, and formatted line total.
         $itemsRows = '';
+        // one table row per product in the order (names escaped against XSS)
         foreach ($items as $item) {
             $name = htmlspecialchars($item['item_name'] ?? $item['name'] ?? 'Item', ENT_QUOTES, 'UTF-8');
             $qty  = (int) ($item['quantity'] ?? 1);
@@ -343,6 +351,7 @@ final class VendorMailService
     ): bool {
         // Escape dynamic fields and format numeric total/line totals as GH₵ strings.
         $totalText = is_numeric($total) ? 'GH₵ ' . number_format((float) $total, 2) : (string) $total;
+        // ?: = use 'Customer' when the name is empty
         $name = htmlspecialchars($buyerName ?: 'Customer', ENT_QUOTES, 'UTF-8');
         $shop = htmlspecialchars($shopName, ENT_QUOTES, 'UTF-8');
         $code = htmlspecialchars($pickupCode, ENT_QUOTES, 'UTF-8');
@@ -353,6 +362,7 @@ final class VendorMailService
 
         // Build itemized receipt rows with quantity, item name, and line total.
         $itemsRows = '';
+        // one table row per product (escaped)
         foreach ($items as $item) {
             $itemName = htmlspecialchars($item['item_name'] ?? $item['name'] ?? 'Item', ENT_QUOTES, 'UTF-8');
             $qty = (int) ($item['quantity'] ?? 1);

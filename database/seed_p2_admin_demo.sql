@@ -23,4 +23,4 @@ UPDATE time_slots SET is_booked = 1 WHERE id IN (1, 2, 40);
 INSERT INTO bookings (user_id, slot_id, status, provider_notes) VALUES
 (2, 1,  'confirmed', NULL),
 (2, 2,  'confirmed', NULL),
-(2, 40, 'confirmed', 'demo: private counselling note');
+(2, 40, 'confirmed', 'demo: private counselling note');   -- the admin activity page must NOT show this text

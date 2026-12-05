@@ -10,18 +10,20 @@
 .a-header .nav-links .count { margin-left: 2px; }
 .a-avatar {
   width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%;
-  display: grid; place-items: center;
+  display: grid; place-items: center;   /* grid layout: places children in rows and columns */
   background: var(--black); color: #fff; border: 1px solid var(--line);
   font-size: 13px; font-weight: 800;
 }
+/* responsive: the rules inside only apply on screens 1240px wide or less (smaller screens) */
 @media (max-width: 1240px) { .a-header .nav-links .ic { display: none; } }
 
 /* phones: the menu becomes a strip you swipe sideways (no bottom bar on admin pages) */
 .a-subnav { display: none; }
+/* responsive: the rules inside only apply on screens 1000px wide or less (smaller screens) */
 @media (max-width: 1000px) {
   .a-header .nav-links { display: none; }
   .a-subnav {
-    display: flex; gap: var(--sp-1); overflow-x: auto; padding: 0 12px 10px;
+    display: flex; gap: var(--sp-1); overflow-x: auto; padding: 0 12px 10px;   /* flexbox: lines children up in a row (or column) */
     scrollbar-width: none; -webkit-overflow-scrolling: touch;
   }
   .a-subnav::-webkit-scrollbar { display: none; }
@@ -36,6 +38,7 @@
 }
 /* no bottom bar on admin pages, so the page does not need the extra space */
 body.a-admin main.page { padding-bottom: 72px; }
+/* responsive: the rules inside only apply on screens 760px wide or less (smaller screens) */
 @media (max-width: 760px) {
   body.a-admin .bottom-nav { display: none; }
   body.a-admin .toast-region { bottom: var(--sp-4); }
@@ -72,6 +75,7 @@ body.a-admin main.page { padding-bottom: 72px; }
 .a-table td .muted { font-size: 13px; }
 .a-table tr.a-off td { color: var(--mut); }
 
+/* responsive: the rules inside only apply on screens 760px wide or less (smaller screens) */
 @media (max-width: 760px) {
   .a-table-wrap { background: none; border: 0; box-shadow: none; }
   .a-table thead { display: none; }
@@ -100,13 +104,16 @@ body.a-admin main.page { padding-bottom: 72px; }
 
 /* ---------- overview ---------- */
 .a-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-4); }
+/* responsive: the rules inside only apply on screens 1100px wide or less (smaller screens) */
 @media (max-width: 1100px) { .a-tiles { grid-template-columns: repeat(2, 1fr); } }
+/* responsive: the rules inside only apply on screens 560px wide or less (smaller screens) */
 @media (max-width: 560px)  { .a-tiles { grid-template-columns: 1fr; } }
 .a-tiles .tile { padding: 18px; }
 .a-tiles .tile-icon { width: 48px; height: 48px; border-radius: 14px; }
 .a-tiles .tile-sub { display: block; font-size: 12.5px; color: var(--mut); margin-top: 2px; }
 
 .a-todo { display: grid; gap: var(--sp-3); grid-template-columns: repeat(2, 1fr); margin-top: var(--sp-5); }
+/* responsive: the rules inside only apply on screens 760px wide or less (smaller screens) */
 @media (max-width: 760px) { .a-todo { grid-template-columns: 1fr; } }
 .a-todo a {
   display: flex; align-items: center; gap: var(--sp-3); padding: 16px 18px; border-radius: 16px;
@@ -117,6 +124,7 @@ body.a-admin main.page { padding-bottom: 72px; }
 .a-todo .ic-arrow-right { margin-left: auto; }
 
 .a-charts { display: grid; grid-template-columns: 3fr 2fr; gap: var(--sp-5); margin-top: var(--sp-6); }
+/* responsive: the rules inside only apply on screens 900px wide or less (smaller screens) */
 @media (max-width: 900px) { .a-charts { grid-template-columns: 1fr; } }
 .a-charts h3 { font-size: 18px; }
 
@@ -127,6 +135,7 @@ body.a-admin main.page { padding-bottom: 72px; }
 .a-col.today .bar { background: var(--red); }
 .a-col .v { font-size: 11px; font-weight: 800; color: var(--mut); margin-bottom: 4px; }
 .a-col .d { position: absolute; bottom: -20px; font-size: 10.5px; color: var(--mut); white-space: nowrap; }
+/* responsive: the rules inside only apply on screens 560px wide or less (smaller screens) */
 @media (max-width: 560px) { .a-col:nth-child(odd):not(.today) .d { visibility: hidden; } }
 
 /* sideways bars for bookings per service */
@@ -138,6 +147,7 @@ body.a-admin main.page { padding-bottom: 72px; }
 /* ---------- request and report cards ---------- */
 .a-cards { display: grid; gap: var(--sp-4); }
 .a-card { display: grid; grid-template-columns: 1fr auto; gap: var(--sp-4); align-items: start; }
+/* responsive: the rules inside only apply on screens 760px wide or less (smaller screens) */
 @media (max-width: 760px) { .a-card { grid-template-columns: 1fr; } }
 .a-card h3 { margin: 0; font-size: 19px; }
 .a-card .meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; color: var(--mut); font-size: 13.5px; }
@@ -146,6 +156,7 @@ body.a-admin main.page { padding-bottom: 72px; }
 .a-card .desc { margin: 12px 0 0; font-size: 14.5px; }
 .a-card .quote { margin: 12px 0 0; padding: 12px 14px; border-left: 3px solid var(--red); background: var(--soft); border-radius: 0 10px 10px 0; font-size: 14.5px; }
 .a-card .acts { display: flex; gap: var(--sp-2); flex-wrap: wrap; justify-content: flex-end; }
+/* responsive: the rules inside only apply on screens 760px wide or less (smaller screens) */
 @media (max-width: 760px) { .a-card .acts { justify-content: stretch; } .a-card .acts .btn { flex: 1; } }
 .a-thumb { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; background: var(--soft); flex-shrink: 0; }
 .a-who { display: flex; gap: var(--sp-3); align-items: flex-start; }

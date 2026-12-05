@@ -34,10 +34,10 @@
     Object.keys(props || {}).forEach(function (k) {
       var v = props[k];
       if (v === undefined || v === null || v === false) return;
-      if (k === 'text') n.textContent = v;
+      if (k === 'text') n.textContent = v;   // textContent, never innerHTML: names typed by users can't run as code (stops XSS)
       else if (k === 'className') n.className = v;
       else if (k === 'dataset') Object.keys(v).forEach(function (d) { n.dataset[d] = v[d]; });
-      else if (k.indexOf('on') === 0 && typeof v === 'function') n.addEventListener(k.slice(2), v);
+      else if (k.indexOf('on') === 0 && typeof v === 'function') n.addEventListener(k.slice(2), v);   // onclick: fn -> addEventListener('click', fn)
       else n.setAttribute(k, v === true ? '' : v);
     });
     (children || []).forEach(function (c) {
@@ -52,22 +52,25 @@
   }
 
   // ---- 3. Formatting ----
+  // 12 -> 'GH₵ 12', 12.5 -> 'GH₵ 12.50'
   function money(n) {
     n = Number(n) || 0;
     var whole = Math.round(n * 100) % 100 === 0;
     return 'GH₵ ' + n.toLocaleString('en-GB', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 });
   }
 
+  // Full URL of an uploaded picture, or the grey placeholder
   function img(path) {
     return path ? ROOT + path : ROOT + 'assets/images/placeholder.svg';
   }
 
   function toDate(s) { return s ? new Date(String(s).replace(' ', 'T')) : null; }
 
+  // 'Just now', '5 min ago', 'Today, 2:30 pm', 'Yesterday, ...' or a date
   function timeAgo(s) {
     var d = toDate(s);
     if (!d || isNaN(d)) return '';
-    var mins = Math.round((Date.now() - d.getTime()) / 60000);
+    var mins = Math.round((Date.now() - d.getTime()) / 60000);   // milliseconds -> minutes
     var time = d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
     if (mins < 1) return 'Just now';
     if (mins < 60) return mins + ' min ago';
@@ -80,14 +83,14 @@
 
   function hhmm(t) {   // "18:00:00" -> "6:00 pm"
     if (!t) return '';
-    var p = t.split(':'), h = Number(p[0]), m = p[1];
+    var p = t.split(':'), h = Number(p[0]), m = p[1];   // '18:00:00' -> hour 18, minutes '00'
     return ((h % 12) || 12) + ':' + m + (h < 12 ? ' am' : ' pm');
   }
 
   var CONDITION = { new: 'New', like_new: 'Like new', good: 'Good', fair: 'Fair' };
 
   // ---- 4. Messages that survive a page change (e.g. "Product saved" after redirect) ----
-  function flash(message) { try { sessionStorage.setItem('v-flash', message); } catch (e) { /* ignore */ } }
+  function flash(message) { try { sessionStorage.setItem('v-flash', message); } catch (e) { /* ignore */ } }   // sessionStorage keeps it until the next page shows it
   function showFlash() {
     try {
       var m = sessionStorage.getItem('v-flash');
@@ -96,6 +99,7 @@
   }
 
   // ---- 5. Who is logged in ----
+  // Save the CSRF token from /vendor/me in <meta name="csrf-token">; api.js sends it on every change
   function setCsrf(token) {
     var m = document.querySelector('meta[name="csrf-token"]');
     if (!m) { m = el('meta', { name: 'csrf-token' }); document.head.appendChild(m); }
@@ -194,6 +198,7 @@
     });
   }
 
+  // Replace the whole page with a message (e.g. "Waiting for approval")
   function blockPage(title, text, action) {
     var main = document.querySelector('main');
     main.textContent = '';
@@ -211,23 +216,23 @@
   function boot(opts) {
     opts = opts || {};
     var need = opts.needApproved !== false;
-    return API.get('/vendor/me').then(function (me) {
+    return API.get('/vendor/me').then(function (me) {   // who am I + my shop's status (the server decides)
       setCsrf(me.csrf_token);
       fillHeader(me);
       showFlash();
       if (!need) return me;
-      if (!me.vendor) {
-        location.replace('apply.html');
+      if (!me.vendor) {   // no shop yet: go to the 'Become a vendor' form
+        location.replace('apply.html');   // replace = the Back button won't come back here
         throw new Error('not a vendor');
       }
-      if (me.vendor.status !== 'approved') {
+      if (me.vendor.status !== 'approved') {   // pending / rejected / suspended shops see a message instead of the dashboard
         var msg = {
           pending:   ['Waiting for approval', 'The admin is checking your shop. You can add products as soon as it is approved.'],
           rejected:  ['Request not approved', 'Your vendor request was not approved. Contact the admin if you think this is a mistake.'],
           suspended: ['Shop suspended', 'Your shop has been suspended. Please contact the admin.']
         }[me.vendor.status] || ['Shop not active', ''];
         blockPage(msg[0], msg[1], { href: '../index.html', label: 'Back to the shop' });
-        throw new Error('not approved');
+        throw new Error('not approved');   // stop the page's own code from running
       }
       return me;
     });
@@ -240,20 +245,20 @@
    */
   function productCard(item, opts) {
     opts = opts || {};
-    var st = item.display_status;
+    var st = item.display_status;   // active | sold_out | hidden | removed (worked out by the server)
     var tag = {
       active:   ['On sale', 'v-pcard-tag'],
       sold_out: ['Sold out', 'v-pcard-tag sold'],
       hidden:   ['Hidden', 'v-pcard-tag hidden'],
       removed:  ['Removed by admin', 'v-pcard-tag sold']
     }[st] || ['', 'v-pcard-tag'];
-    var editUrl = 'product-form.html?id=' + item.id;
+    var editUrl = 'product-form.html?id=' + item.id;   // the same form is used to add and to edit
 
     var media = el('div', { className: 'v-pcard-media' }, [
       el('img', { src: img(item.image), alt: item.name, loading: 'lazy' }),
       el('span', { className: tag[1], text: tag[0] })
     ]);
-    if (st !== 'removed' && opts.onToggle) {
+    if (st !== 'removed' && opts.onToggle) {   // the eye button to hide/show (not for products the admin removed)
       var hidden = item.status === 'hidden';
       var btn = el('button', {
         className: 'v-pcard-action', type: 'button',
@@ -303,9 +308,9 @@
 
   /** Hide/show a product from its card, then call done() to refresh. */
   function toggleVisibility(item, button, done) {
-    var to = item.status === 'hidden' ? 'active' : 'hidden';
+    var to = item.status === 'hidden' ? 'active' : 'hidden';   // flip the current state
     button.disabled = true;
-    API.patch('/vendor/items/' + item.id, { status: to }).then(function () {
+    API.patch('/vendor/items/' + item.id, { status: to }).then(function () {   // the server checks the product is mine
       UI.success(to === 'hidden' ? item.name + ' is now hidden from buyers' : item.name + ' is back on sale');
       done();
     }).catch(function () { button.disabled = false; });
@@ -313,7 +318,7 @@
 
   // Clear a field's red error as soon as the person changes it
   document.addEventListener('input', function (e) {
-    var f = e.target.closest && e.target.closest('.field.invalid');
+    var f = e.target.closest && e.target.closest('.field.invalid');   // event delegation: ONE listener on the page handles every field
     if (!f) return;
     f.classList.remove('invalid');
     var er = f.querySelector('.error'); if (er) er.textContent = '';

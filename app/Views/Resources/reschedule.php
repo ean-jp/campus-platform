@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+// VIEW for choosing a new time. ReschedulingController::reschedulePage() loads MY $booking and $csrfToken, then includes this file.
+// Escape text before printing it in HTML (stops XSS).
 function escapeReschedule($value): string
 {
     return htmlspecialchars(
@@ -11,11 +13,13 @@ function escapeReschedule($value): string
     );
 }
 
+// (int) = numbers only, safe to print
 $bookingId = (int) $booking['booking_id'];
 $serviceId = (int) $booking['service_id'];
 $providerId = (int) $booking['provider_id'];
 $currentSlotId = (int) $booking['slot_id'];
 
+// nice date and time text for the "current appointment" box
 $currentDate = date(
     'l, d F Y',
     strtotime($booking['slot_date'])
@@ -62,6 +66,7 @@ $currentEndTime = date(
 
 <body class="resources-page reschedule-page">
 
+<!-- data-* attributes hand the ids and the CSRF token to reschedule-calendar.js -->
 <main
     class="container page reschedule-container"
     id="rescheduleApp"
@@ -549,6 +554,7 @@ $currentEndTime = date(
 
 </main>
 
+<!-- loads free slots with fetch() and sends the reschedule request -->
 <script
     src="<?= APP_BASE ?>/assets/js/reschedule-calendar.js"
     defer

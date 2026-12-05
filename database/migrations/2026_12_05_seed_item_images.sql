@@ -5,6 +5,7 @@
 
 USE campus_platform;
 
+-- LIKE with % matches any text: only the seeded photo paths are removed
 DELETE FROM item_images WHERE file_path LIKE 'assets/images/items/%';
 
 -- Photos live in public/assets/images/items (re-generate this block with database/tools/use_item_photos.py).

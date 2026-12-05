@@ -12,6 +12,7 @@ A.boot('categories', function (app) {
   var out = el('div');
   app.appendChild(out);
 
+  // Get all categories and draw the table
   function load() {
     UI.loading(out);
     API.get('/admin/categories').then(function (rows) {
@@ -31,6 +32,7 @@ A.boot('categories', function (app) {
     }, function (err) { UI.empty(out, 'Could not load categories', err.message); });
   }
 
+  // On/off switch: PATCH is_active straight away; if it fails, flip the switch back
   function toggle(c) {
     var box = el('input', { type: 'checkbox', checked: c.is_active, 'aria-label': 'Show ' + c.name + ' in the shop' });
     box.addEventListener('change', function () {
@@ -43,6 +45,7 @@ A.boot('categories', function (app) {
     return el('label', { class: 'a-switch' }, box, el('span', { text: c.is_active ? 'On' : 'Off' }));
   }
 
+  // Pop-up form to add (c = null) or rename/reorder a category
   function edit(c) {
     A.formBox({
       title: c ? 'Edit ' + c.name : 'Add a category',
@@ -53,7 +56,7 @@ A.boot('categories', function (app) {
       ],
       save: function (d) {
         if (d.sort_order === '') delete d.sort_order; else d.sort_order = Number(d.sort_order);
-        var call = c ? API.patch('/admin/categories/' + c.id, d, A.quiet) : API.post('/admin/categories', d, A.quiet);
+        var call = c ? API.patch('/admin/categories/' + c.id, d, A.quiet) : API.post('/admin/categories', d, A.quiet);   // PATCH to change, POST to add
         return call.then(function () { UI.success(c ? 'Category saved.' : 'Category added.'); load(); }, A.toastUnlessFields);
       }
     });

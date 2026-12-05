@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 
+<!-- VIEW: providers for one service ($filteredProviders from ResourceController::providersPage()). Every value is printed through htmlspecialchars (stops XSS). -->
 <head>
     <meta charset="UTF-8">
     <meta name="viewport"
@@ -27,6 +28,7 @@
 
     <?php else: ?>
 
+        <!-- one card per provider, with a link to their free slots ((int) = number only) -->
         <?php foreach ($filteredProviders as $provider): ?>
 
             <div class="provider-card">

@@ -12,25 +12,27 @@
   var tabs = document.querySelectorAll('.v-tab[data-status]');
 
   // start from the URL, so a filtered view can be bookmarked / refreshed
-  var params = new URLSearchParams(location.search);
+  var params = new URLSearchParams(location.search);   // read ?status= &q= &category_id= from the address
   var state = { status: params.get('status') || '', q: params.get('q') || '', category_id: params.get('category_id') || '' };
   q.value = state.q;
 
   var LABELS = { '': 'All', active: 'On sale', sold_out: 'Sold out', hidden: 'Hidden' };
 
+  // Put the current filters back in the address (history.replaceState: no reload)
   function syncUrl() {
     var p = new URLSearchParams();
     Object.keys(state).forEach(function (k) { if (state[k]) p.set(k, state[k]); });
     history.replaceState(null, '', 'products.html' + (p.toString() ? '?' + p : ''));
   }
 
+  // Ask the server for MY products with the current filters and draw the cards
   function load() {
     syncUrl();
     tabs.forEach(function (t) { t.setAttribute('aria-current', String(t.dataset.status === state.status)); });
     UI.loading(grid);
 
     return API.get('/vendor/items', state, { full: true }).then(function (res) {
-      var items = res.data, c = res.meta.counts;
+      var items = res.data, c = res.meta.counts;   // meta.counts = numbers for the tabs
       tabs.forEach(function (t) {
         var n = { '': c.all, active: c.active, sold_out: c.sold_out, hidden: c.hidden }[t.dataset.status];
         t.textContent = LABELS[t.dataset.status] + ' (' + n + ')';
@@ -59,7 +61,7 @@
 
   // ---- filters ----
   form.addEventListener('submit', function (e) { e.preventDefault(); state.q = q.value.trim(); load(); });
-  var typing;
+  var typing;   // search as you type, but only 350 ms after the last key (this is called 'debouncing')
   q.addEventListener('input', function () {
     clearTimeout(typing);
     typing = setTimeout(function () { state.q = q.value.trim(); load(); }, 350);
@@ -70,7 +72,7 @@
   cat.addEventListener('change', function () { state.category_id = cat.value; load(); });
 
   // ---- start ----
-  V.boot().then(function () {
+  V.boot().then(function () {   // approved vendors only, then load the category list and the products
     return API.get('/vendor/categories');
   }).then(function (cats) {
     cats.forEach(function (c) { cat.appendChild(V.el('option', { value: c.id, text: c.name })); });

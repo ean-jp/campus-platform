@@ -9,7 +9,7 @@ body[data-page] {
 }
 body[data-page]::before {
   content: "";
-  position: fixed;
+  position: fixed;   /* fixed: stays in the same place on screen even when scrolling */
   inset: 0;
   background: rgba(10, 8, 8, .55);
   z-index: 0;
@@ -37,7 +37,7 @@ body[data-page] .site-header .btn.ghost:hover { background: rgba(255, 255, 255, 
 /* centred card; no bottom-nav padding because these pages have no bottom menu */
 .auth-wrap {
   min-height: calc(100vh - var(--nav-h));
-  display: flex;
+  display: flex;   /* flexbox: lines children up in a row (or column) */
   align-items: flex-start;
   justify-content: center;
   padding: var(--sp-6) var(--sp-4) var(--sp-6);
@@ -56,6 +56,7 @@ body[data-page] .site-header .btn.ghost:hover { background: rgba(255, 255, 255, 
   font-weight: 600;
 }
 
+/* responsive: the rules inside only apply on screens 480px wide or less (smaller screens) */
 @media (max-width: 480px) {
   .auth-wrap { padding-top: var(--sp-5); }
 }

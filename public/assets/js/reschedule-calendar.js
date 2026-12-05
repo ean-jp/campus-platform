@@ -1,4 +1,6 @@
 
+// Person 5: the reschedule page. Shows free slots of the SAME provider and moves the booking to the one picked.
+// The server does the real checks (ownership, slot still free, same provider) inside one transaction.
 // Site root taken from this script's own URL, so it works in any folder.
 const SITE_BASE_RESCHEDULE = new URL("../../", document.currentScript.src).pathname.replace(/\/$/, "");
 
@@ -18,10 +20,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // APPLICATION CONFIGURATION
     // ==========================================
 
-    const bookingId = Number(app.dataset.bookingId);
+    const bookingId = Number(app.dataset.bookingId);   // values printed by reschedule.php as data-* attributes
     const serviceId = Number(app.dataset.serviceId);
     const providerId = Number(app.dataset.providerId);
-    const currentSlotId = Number(app.dataset.currentSlotId);
+    const currentSlotId = Number(app.dataset.currentSlotId);   // sent back so the server can spot an outdated page
     const currentDate = app.dataset.currentDate;
 
     const monthSelect = document.getElementById('monthSelect');
@@ -81,6 +83,7 @@ document.addEventListener('DOMContentLoaded', function () {
         displayedMonth = minimumMonth;
     }
 
+    // "State": what the student has picked so far
     let availability = {};
     let selectedDate = null;
     let selectedSlot = null;
@@ -88,18 +91,20 @@ document.addEventListener('DOMContentLoaded', function () {
     let isLoading = false;
     let isSubmitting = false;
     let isCompleted = false;
-    let requiresReload = false;
+    let requiresReload = false;   // set when we can't be sure if the change was saved
 
-    let requestSequence = 0;
+    let requestSequence = 0;   // numbers each availability request (old answers are ignored)
 
     // ==========================================
     // DATE AND TIME UTILITIES
     // ==========================================
 
+    // 5 -> "05"
     function pad(value) {
         return String(value).padStart(2, '0');
     }
 
+    // -> "YYYY-MM-DD", the format the server uses
     function dateKey(year, month, day) {
         return `${year}-${pad(month + 1)}-${pad(day)}`;
     }
@@ -160,6 +165,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return endMinutes - startMinutes;
     }
 
+    // true if the slot has not started yet
     function isFutureSlot(date, slot) {
 
         const start = new Date(
@@ -173,6 +179,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // FEEDBACK MESSAGES
     // ==========================================
 
+    // Message box (textContent only, so never HTML)
     function showFeedback(message, type = 'info') {
 
         feedback.hidden = false;
@@ -217,6 +224,7 @@ document.addEventListener('DOMContentLoaded', function () {
             `${BASE}/login.html?next=${next}`;
     }
 
+    // Shared fetch helper: session cookie, JSON reply, errors become exceptions with .status
     async function apiRequest(url, options = {}) {
 
         const response = await fetch(url, {
@@ -278,6 +286,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return result.data;
     }
 
+    // This session's CSRF token (sent in the X-CSRF-Token header)
     async function getCsrfToken() {
 
         const data = await apiRequest(
@@ -298,6 +307,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // MONTH AND YEAR SELECTORS
     // ==========================================
 
+    // Fill the month and year dropdowns (this month up to 2 years ahead)
     function populateSelectors() {
 
         monthSelect.replaceChildren();
@@ -381,6 +391,7 @@ document.addEventListener('DOMContentLoaded', function () {
         yearSelect.disabled = locked;
     }
 
+    // Previous (-1) / next (+1) month buttons
     function changeMonth(amount) {
 
         if (
@@ -433,6 +444,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // RESET APPOINTMENT SELECTION
     // ==========================================
 
+    // Forget the chosen day and time
     function resetSelection() {
 
         selectedDate = null;
@@ -446,6 +458,7 @@ document.addEventListener('DOMContentLoaded', function () {
         updateSummary();
     }
 
+    // "Current" vs "new" appointment comparison box
     function updateSummary() {
 
         if (!selectedDate || !selectedSlot) {
@@ -486,6 +499,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // LOAD MONTHLY AVAILABILITY
     // ==========================================
 
+    // GET free slots for this month and THIS provider only, then redraw
     async function loadAvailability() {
 
         const requestId = ++requestSequence;
@@ -507,7 +521,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const url =
             `${BASE}/api/v1/resources/services/${serviceId}/availability` +
-            `?month=${encodeURIComponent(month)}` +
+            `?month=${encodeURIComponent(month)}` +   // encodeURIComponent makes the value URL-safe
             `&provider_id=${providerId}`;
 
         try {
@@ -517,7 +531,7 @@ document.addEventListener('DOMContentLoaded', function () {
             // Ignore outdated requests when the user
             // navigates between months quickly.
 
-            if (requestId !== requestSequence) {
+            if (requestId !== requestSequence) {   // a newer request exists: ignore this old answer
                 return;
             }
 
@@ -596,6 +610,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // RENDER CALENDAR
     // ==========================================
 
+    // Draw the month: days with free slots are clickable
     function renderCalendar() {
 
         calendarDays.replaceChildren();
@@ -714,6 +729,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // SELECT APPOINTMENT DATE
     // ==========================================
 
+    // A day was clicked
     function selectDate(date) {
 
         if (
@@ -748,6 +764,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // RENDER AVAILABLE TIME SLOTS
     // ==========================================
 
+    // Buttons for each free time on the chosen day
     function renderTimeSlots() {
 
         timeSlots.replaceChildren();
@@ -838,6 +855,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // SELECT APPOINTMENT TIME
     // ==========================================
 
+    // A time was clicked
     function selectTimeSlot(slot) {
 
         if (
@@ -882,6 +900,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // CONFIRM RESCHEDULING
     // ==========================================
 
+    // Send the change: POST { current_slot_id, new_slot_id } with the CSRF token
     async function confirmRescheduling() {
 
         if (
@@ -910,7 +929,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const newSlotId = Number(selectedSlot.slot_id);
 
-        const confirmation = window.confirm(
+        const confirmation = window.confirm(   // OK / Cancel box
 
             'Confirm your appointment changes?\n\n' +
 
@@ -970,7 +989,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                     },
 
-                    body: JSON.stringify({
+                    body: JSON.stringify({   // JS object -> JSON text
 
                         current_slot_id: currentSlotId,
 
@@ -1017,7 +1036,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 )
             ) {
 
-                requiresReload = true;
+                requiresReload = true;   // don't let them press again until they check My Bookings
 
                 showFeedback(
 
@@ -1065,6 +1084,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // EVENT LISTENERS
     // ==========================================
 
+    // Buttons and dropdowns
     previousMonth.addEventListener('click', function () {
 
         changeMonth(-1);

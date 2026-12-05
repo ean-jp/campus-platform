@@ -15,14 +15,17 @@ use Throwable;
 require_once BASE_PATH . '/app/Core/Session.php';
 require_once BASE_PATH . '/app/Middleware/AuthMiddleware.php';
 
+// Person 5: providers publish the time slots students can book (one at a time, or a whole month at once).
+// A provider can only add or remove slots for their OWN provider profile, and slots may never overlap.
 final class AvailabilityController
 {
-    private const MAX_BULK_SLOTS = 3000;
+    private const MAX_BULK_SLOTS = 3000;   // safety limit for one bulk request
 
     // ==========================================
     // PROVIDER AUTHENTICATION
     // ==========================================
 
+    // Only accounts linked to an active provider (403 otherwise).
     private static function requireEligibleProvider(): int
     {
         $user = \requireProvider();
@@ -46,6 +49,7 @@ final class AvailabilityController
     // REQUEST BODY AND CSRF PROTECTION
     // ==========================================
 
+    // Read the JSON/form body and check the CSRF token.
     private static function getProtectedBody(): array
     {
         $body = $_POST;
@@ -85,6 +89,7 @@ final class AvailabilityController
     // VALIDATE POSITIVE INTEGER ID
     // ==========================================
 
+    // A positive whole number, or 400.
     private static function validateId($value): int
     {
         $id = filter_var(
@@ -108,6 +113,7 @@ final class AvailabilityController
     // VALIDATE APPOINTMENT DATE
     // ==========================================
 
+    // True only for a real calendar date in YYYY-MM-DD form (2026-02-30 is rejected).
     private static function validDate(string $date): bool
     {
         $parsed = DateTimeImmutable::createFromFormat(
@@ -115,7 +121,7 @@ final class AvailabilityController
             $date
         );
 
-        return $parsed !== false &&
+        return $parsed !== false &&   // formatting it back must give the same text, otherwise PHP 'rolled over' an impossible date
             $parsed->format('Y-m-d') === $date;
     }
 
@@ -123,6 +129,7 @@ final class AvailabilityController
     // VALIDATE APPOINTMENT TIME
     // ==========================================
 
+    // '09:30' or '09:30:00' -> '09:30:00'; anything else -> null
     private static function normalizeTime(string $time): ?string
     {
         if (preg_match(
@@ -148,6 +155,7 @@ final class AvailabilityController
     // VALIDATE SLOT DATA
     // ==========================================
 
+    // Check one slot: real date, real times, and the end is after the start.
     private static function validateSlot(array $slot): array
     {
         if (!isset(
@@ -185,7 +193,7 @@ final class AvailabilityController
             );
         }
 
-        if ($endTime <= $startTime) {
+        if ($endTime <= $startTime) {   // 'HH:MM:SS' strings compare correctly as text
 
             Response::error(
                 'End time must be after start time',
@@ -204,6 +212,8 @@ final class AvailabilityController
     // LOCK OWNED PROVIDER PROFILE
     // ==========================================
 
+    // True if this provider profile belongs to this login and is active. FOR UPDATE locks it so two
+    // requests for the same provider run one after the other (stops two overlapping slots sneaking in).
     private static function lockProvider(
         PDO $db,
         int $providerId,
@@ -238,6 +248,7 @@ final class AvailabilityController
     // CHECK WHETHER SLOT IS IN THE FUTURE
     // ==========================================
 
+    // Ask MySQL whether date + start time is after now (one clock for everything).
     private static function isFutureSlot(
         PDO $db,
         string $date,
@@ -260,6 +271,7 @@ final class AvailabilityController
     // CHECK FOR OVERLAPPING APPOINTMENTS
     // ==========================================
 
+    // Two time ranges overlap when: existing start < new end AND existing end > new start.
     private static function hasOverlap(
         PDO $db,
         int $providerId,
@@ -297,6 +309,7 @@ final class AvailabilityController
     // INSERT APPOINTMENT SLOT
     // ==========================================
 
+    // Save one free slot (is_booked = 0) and return its id.
     private static function insertSlot(
         PDO $db,
         int $providerId,
@@ -331,6 +344,7 @@ final class AvailabilityController
     // CREATE INDIVIDUAL APPOINTMENT SLOT
     // ==========================================
 
+    // POST /api/v1/resources/provider/slots: add ONE slot.
     public static function create(array $params): void
     {
         $userId = self::requireEligibleProvider();
@@ -353,7 +367,7 @@ final class AvailabilityController
 
         try {
 
-            $db->beginTransaction();
+            $db->beginTransaction();   // check + insert happen as one unit
 
             if (!self::lockProvider(
                 $db,
@@ -442,6 +456,8 @@ final class AvailabilityController
     // CREATE BULK MONTHLY AVAILABILITY
     // ==========================================
 
+    // POST /api/v1/resources/provider/slots/bulk: publish many slots for one month.
+    // All slots are checked first; overlapping ones are skipped and reported, the rest are saved.
     public static function createBulk(array $params): void
     {
         $userId = self::requireEligibleProvider();
@@ -457,7 +473,7 @@ final class AvailabilityController
         // Validate the submitted slot collection.
 
         if (!is_array($requestedSlots) ||
-            !array_is_list($requestedSlots) ||
+            !array_is_list($requestedSlots) ||   // must be a plain list [ {...}, {...} ]
             empty($requestedSlots)) {
 
             Response::error(
@@ -492,7 +508,7 @@ final class AvailabilityController
 
             $validated = self::validateSlot($slot);
 
-            $slotMonth = substr(
+            $slotMonth = substr(   // '2026-12-05' -> '2026-12'
                 $validated['slot_date'],
                 0,
                 7
@@ -516,6 +532,7 @@ final class AvailabilityController
 
         // Sort appointments chronologically.
 
+        // sort by date, then start, then end (<=> compares the arrays item by item)
         usort(
             $validatedSlots,
             static function (array $a, array $b): int {
@@ -579,6 +596,7 @@ final class AvailabilityController
 
             // Prepare reusable database statements.
 
+            // prepared once, run once per slot (faster than preparing every time)
             $overlapStatement = $db->prepare(
                 "SELECT id
 
@@ -628,7 +646,7 @@ final class AvailabilityController
                 $overlappingId =
                     $overlapStatement->fetchColumn();
 
-                $overlapStatement->closeCursor();
+                $overlapStatement->closeCursor();   // finish this result before running the statement again
 
                 if ($overlappingId !== false) {
 
@@ -639,7 +657,7 @@ final class AvailabilityController
                         'reason' => 'Overlapping appointment'
                     ];
 
-                    continue;
+                    continue;   // skip this slot, keep going with the next
                 }
 
                 // Recheck the start time immediately before insertion.
@@ -695,7 +713,7 @@ final class AvailabilityController
                 'skipped_count' => $skippedCount,
                 'created_slots' => $createdSlots,
                 'skipped_slots' => $skippedSlots
-            ], $createdCount > 0 ? 201 : 200);
+            ], $createdCount > 0 ? 201 : 200);   // 201 if something was created
 
         } catch (Throwable $e) {
 
@@ -720,6 +738,7 @@ final class AvailabilityController
     // REMOVE AVAILABLE APPOINTMENT SLOT
     // ==========================================
 
+    // POST /api/v1/resources/provider/slots/{id}/remove: delete one of MY free, future slots.
     public static function remove(array $params): void
     {
         $userId = self::requireEligibleProvider();
@@ -807,7 +826,7 @@ final class AvailabilityController
 
             // Booked slots must not be deleted.
 
-            if ((int) $slot['is_booked'] === 1) {
+            if ((int) $slot['is_booked'] === 1) {   // a student has it: can't delete
 
                 $db->rollBack();
 
@@ -845,7 +864,7 @@ final class AvailabilityController
 
             $stmt->execute([$slotId]);
 
-            if ($stmt->fetchColumn() !== false) {
+            if ($stmt->fetchColumn() !== false) {   // old bookings still point at this slot: keep it for history
 
                 $db->rollBack();
 

@@ -9,11 +9,12 @@ require_once __DIR__ . '/../app/Core/Env.php';          // P4: read APP_ENV from
 \App\Core\Env::load(__DIR__ . '/../.env');
 
 $env = \App\Core\Env::get('APP_ENV') ?: (getenv('APP_ENV') ?: '');
-if (!in_array($env, ['local', 'development'], true)) {
+if (!in_array($env, ['local', 'development'], true)) {   // on the live site this page does not exist (404)
     http_response_code(404);
     exit('Not available.');
 }
 
+// test accounts: key in the dropdown => the user data put into the session
 $fakeUsers = [
     // P4: ids 1-3 match real users in seed.sql (so orders, carts and vendor requests can be saved)
     'ashesi_buyer'  => ['id' => 2, 'name' => 'Test Ashesi Buyer', 'email' => 'buyer@ashesi.edu.gh',  'role' => 'buyer',    'account_type' => 'ashesi'],
@@ -26,13 +27,14 @@ $fakeUsers = [
 
 Session::start();
 
+// form sent: log out, or log in as the chosen test user
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (($_POST['action'] ?? '') === 'logout') {
         Session::destroy();
-    } elseif (isset($fakeUsers[$_POST['user'] ?? ''])) {
+    } elseif (isset($fakeUsers[$_POST['user'] ?? ''])) {   // only the keys listed above are accepted
         Session::login($fakeUsers[$_POST['user']]);
     }
-    header('Location: dev-login.php');
+    header('Location: dev-login.php');   // Post/Redirect/Get: reload with GET so refreshing doesn't re-send the form
     exit;
 }
 
@@ -53,6 +55,7 @@ $current = Session::user();
   <h2>Dev login (testing only)</h2>
   <p class="warn">Fake accounts for testing. Remove this file before submission.</p>
 
+  <!-- htmlspecialchars = print text safely inside HTML (stops XSS) -->
   <?php if ($current): ?>
     <p>Logged in as <strong><?= htmlspecialchars($current['name']) ?></strong>
        (<?= htmlspecialchars($current['role']) ?>, <?= htmlspecialchars($current['account_type']) ?>)</p>

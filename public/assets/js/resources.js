@@ -1,18 +1,19 @@
+// Person 5: Book and Cancel buttons on the server-made Campus Resources pages (slots.php, bookings.php).
 "use strict";
 
 // Site root taken from this script's own URL, so it works in any folder.
 const SITE_BASE_RESOURCES = new URL("../../", document.currentScript.src).pathname.replace(/\/$/, "");
 
-document.addEventListener("DOMContentLoaded", function () {
+document.addEventListener("DOMContentLoaded", function () {   // run after the HTML has fully loaded
 
     const BASE = SITE_BASE_RESOURCES;
 
     // Retrieve a CSRF token for the current session.
-    async function getCsrfToken() {
+    async function getCsrfToken() {   // async = can use "await" to wait for fetch() without blocking the page
 
-        const response = await fetch(`${BASE}/api/v1/auth/csrf`, {
+        const response = await fetch(`${BASE}/api/v1/auth/csrf`, {   // template literal: ${BASE} is replaced by the value
             method: "GET",
-            credentials: "same-origin",
+            credentials: "same-origin",   // send our session cookie
             headers: {
                 "Accept": "application/json"
             }
@@ -22,7 +23,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (!response.ok ||
             !result.success ||
-            !result.data?.csrf_token) {
+            !result.data?.csrf_token) {   // ?. = optional chaining: no error if data is missing
 
             throw new Error("Unable to retrieve security token.");
         }
@@ -58,7 +59,7 @@ document.addEventListener("DOMContentLoaded", function () {
             document.body.prepend(messageBox);
         }
 
-        messageBox.textContent = message;
+        messageBox.textContent = message;   // textContent: the message is never run as HTML (stops XSS)
 
         messageBox.style.padding = "15px";
         messageBox.style.margin = "15px";
@@ -91,11 +92,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
             headers: {
                 "Accept": "application/json",
-                "X-CSRF-Token": csrfToken
+                "X-CSRF-Token": csrfToken   // the server checks this token on every POST
             }
         });
 
-        if (response.status === 401) {
+        if (response.status === 401) {   // not logged in (or session expired)
 
             redirectToLogin();
 
@@ -117,7 +118,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // Book an appointment.
     async function bookAppointment(button) {
 
-        const slotId = button.dataset.slotId;
+        const slotId = button.dataset.slotId;   // reads data-slot-id="..." from the button
 
         if (!slotId) {
             return;
@@ -133,13 +134,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const originalText = button.textContent;
 
-        button.disabled = true;
+        button.disabled = true;   // stop double clicks while booking
         button.textContent = "Booking...";
 
         try {
 
             const result = await sendRequest(
-                `${BASE}/api/v1/resources/slots/${slotId}/book`
+                `${BASE}/api/v1/resources/slots/${slotId}/book`   // the server makes sure the slot can only be booked once
             );
 
             if (!result) {
@@ -159,7 +160,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             }, 1200);
 
-        } catch (error) {
+        } catch (error) {   // e.g. 409 "This appointment is no longer available"
 
             showMessage(error.message, true);
 
@@ -193,7 +194,7 @@ document.addEventListener("DOMContentLoaded", function () {
         try {
 
             const result = await sendRequest(
-                `${BASE}/api/v1/resources/bookings/${bookingId}/cancel`
+                `${BASE}/api/v1/resources/bookings/${bookingId}/cancel`   // the server checks the booking is yours and still in the future
             );
 
             if (!result) {
@@ -224,7 +225,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Connect booking buttons.
     document.querySelectorAll(
-        "button[data-slot-id]"
+        "button[data-slot-id]"   // every Book button on the page
     ).forEach(function (button) {
 
         button.addEventListener("click", function () {
@@ -235,7 +236,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Connect cancellation buttons.
     document.querySelectorAll(
-        "button[data-booking-id]"
+        "button[data-booking-id]"   // every Cancel button on the page
     ).forEach(function (button) {
 
         button.addEventListener("click", function () {

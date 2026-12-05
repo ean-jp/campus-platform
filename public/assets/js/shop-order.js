@@ -1,18 +1,19 @@
 /* Order tracking (FR5.7): status timeline, pickup code, cancel before "preparing". */
 Shop.boot('orders', function (app) {
-  var el = Shop.el, id = Shop.params().id;
+  var el = Shop.el, id = Shop.params().id;   // order id from ?id= in the address
   if (!id) { UI.empty(app, 'No order selected', '', { label: 'My orders', href: Shop.url('orders.html') }); return; }
 
+  // Draw one order: timeline, items, pickup code and the Cancel button
   function render(o) {
     Shop.clear(app);
     document.title = 'Order #' + o.id + ' · Campus Platform';
-    var cancelBtn = o.can_cancel ? el('button', { class: 'btn danger block', type: 'button', on: { click: askCancel } }, Shop.icon('x-circle'), 'Cancel order') : null;
+    var cancelBtn = o.can_cancel ? el('button', { class: 'btn danger block', type: 'button', on: { click: askCancel } }, Shop.icon('x-circle'), 'Cancel order') : null;   // the server says if cancelling is still allowed (only while 'received')
 
     function askCancel() {
       Shop.modal({ title: 'Cancel this order?', danger: true, confirmLabel: 'Yes, cancel it', cancelLabel: 'Keep order',
         body: el('p', { class: 'muted', text: 'The vendor has not started yet. Your items go back on sale.' }),
         onConfirm: function (btn) {
-          return UI.run(btn, function () { return API.post('/orders/' + o.id + '/cancel'); }, 'Cancelling…').then(function (updated) {
+          return UI.run(btn, function () { return API.post('/orders/' + o.id + '/cancel'); }, 'Cancelling…').then(function (updated) {   // the server re-checks and puts the stock back
             UI.success('Order cancelled');
             if (updated && updated.timeline) render(updated); else API.get('/orders/' + o.id).then(render);
           });
@@ -42,5 +43,5 @@ Shop.boot('orders', function (app) {
 
     app.appendChild(el('div', { class: 'shop-layout' }, left, right));
   }
-  return API.get('/orders/' + encodeURIComponent(id)).then(render);
+  return API.get('/orders/' + encodeURIComponent(id)).then(render);   // the server only returns YOUR orders (404 otherwise)
 });

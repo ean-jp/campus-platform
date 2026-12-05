@@ -18,12 +18,14 @@ use Throwable;
  */
 final class OrderController extends VendorBase
 {
+    // Allowed moves for an order (a "state machine"): current status => where it may go next
     private const NEXT = [
         'received'  => ['preparing', 'cancelled'],
         'preparing' => ['ready', 'cancelled'],
         'ready'     => ['completed', 'cancelled'],
     ];
 
+    // Words used in the buyer's bell notification for each new status
     private const BUYER_MESSAGE = [
         'preparing' => 'is being prepared',
         'ready'     => 'is ready',
@@ -31,10 +33,11 @@ final class OrderController extends VendorBase
         'cancelled' => 'was cancelled by the vendor',
     ];
 
+    // GET /vendor/orders?status=...: orders for MY shop only.
     public function index(): void
     {
         $vendor = $this->vendor();
-        $filters = [
+        $filters = [   // each tab maps to a FIXED piece of SQL; the URL value is only used to pick one
             'active'    => "o.status IN ('received','preparing','ready')",
             'received'  => "o.status = 'received'",
             'preparing' => "o.status = 'preparing'",
@@ -44,8 +47,9 @@ final class OrderController extends VendorBase
             'all'       => '1 = 1',
         ];
         $status = $_GET['status'] ?? 'active';
-        $cond = $filters[$status] ?? $filters['active'];
+        $cond = $filters[$status] ?? $filters['active'];   // unknown value -> default tab
 
+        // "o.vendor_id = ?" = only this vendor's orders; unfinished orders are listed first
         $stmt = $this->db->prepare(
             "SELECT o.id, o.user_id, o.status, o.total, o.fulfilment, o.delivery_spot, o.contact_phone,
                     o.payment_method, o.created_at, o.updated_at, u.full_name, u.account_type
@@ -57,6 +61,7 @@ final class OrderController extends VendorBase
         $stmt->execute([$vendor['id']]);
         $orders = $stmt->fetchAll();
 
+        // numbers for the filter tabs
         $counts = $this->db->prepare('SELECT status, COUNT(*) AS n FROM orders WHERE vendor_id = ? GROUP BY status');
         $counts->execute([$vendor['id']]);
         $c = array_fill_keys(['received', 'preparing', 'ready', 'completed', 'cancelled'], 0);
@@ -68,15 +73,16 @@ final class OrderController extends VendorBase
         $this->ok($this->shapeAll($orders), 200, ['counts' => $c]);
     }
 
+    // PATCH /vendor/orders/{id}: move an order to its next step.
     public function update(array $p): void
     {
         $vendor = $this->vendor();
         $this->requireCsrf();
         $id = $this->idParam($p);
         $in = $this->input();
-        $to = self::str($in['status'] ?? '');
+        $to = self::str($in['status'] ?? '');   // the step the vendor clicked
 
-        $this->db->beginTransaction();
+        $this->db->beginTransaction();   // status + stock + notification change together
         try {
             // Lock this order row so two clicks (or two staff) can't change it at the same time.
             $stmt = $this->db->prepare(
@@ -89,7 +95,7 @@ final class OrderController extends VendorBase
                 $this->fail(404, 'NOT_FOUND', 'That order was not found in your shop.');
             }
 
-            $allowed = self::NEXT[$order['status']] ?? [];
+            $allowed = self::NEXT[$order['status']] ?? [];   // e.g. a 'ready' order may go to completed or cancelled
             if (!in_array($to, $allowed, true)) {
                 $this->db->rollBack();
                 $now = $order['status'];
@@ -100,13 +106,13 @@ final class OrderController extends VendorBase
 
             if ($to === 'completed') {
                 $code = self::str($in['pickup_code'] ?? '');
-                if (!preg_match('/^\d{4}$/', $code) || !hash_equals((string) $order['pickup_code'], $code)) {
+                if (!preg_match('/^\d{4}$/', $code) || !hash_equals((string) $order['pickup_code'], $code)) {   // the buyer must give the right 4-digit code to collect
                     $this->db->rollBack();
                     $this->invalid(['pickup_code' => 'That code does not match. Ask the buyer for the 4-digit code on their order.']);
                 }
             }
 
-            $this->db->prepare('UPDATE orders SET status = ? WHERE id = ? AND vendor_id = ?')
+            $this->db->prepare('UPDATE orders SET status = ? WHERE id = ? AND vendor_id = ?')   // save the new step (still limited to my shop)
                      ->execute([$to, $id, $vendor['id']]);
 
             if ($to === 'cancelled') {
@@ -118,7 +124,7 @@ final class OrderController extends VendorBase
                 )->execute([$id]);
             }
 
-            $this->notify((int) $order['user_id'], 'order_status',
+            $this->notify((int) $order['user_id'], 'order_status',   // tell the buyer (bell)
                 "Your order #$id from {$vendor['shop_name']} " . self::BUYER_MESSAGE[$to] . '.',
                 'orders.html?id=' . $id);
 
@@ -138,7 +144,7 @@ final class OrderController extends VendorBase
                 }
             }
 
-            $this->db->commit();
+            $this->db->commit();   // save it all
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
@@ -156,13 +162,14 @@ final class OrderController extends VendorBase
     }
 
     /** Orders + their items, in the shape of assets/mock/vendor/orders.json. */
+    // Add each order's products using ONE extra query (WHERE order_id IN (?, ?, ...)) instead of one query per order.
     private function shapeAll(array $orders): array
     {
         if (!$orders) {
             return [];
         }
         $ids = array_column($orders, 'id');
-        $marks = implode(',', array_fill(0, count($ids), '?'));
+        $marks = implode(',', array_fill(0, count($ids), '?'));   // e.g. 3 orders -> '?,?,?' placeholders
         $stmt = $this->db->prepare(
             "SELECT order_id, item_id, item_name, unit_price, quantity FROM order_items WHERE order_id IN ($marks) ORDER BY id"
         );
@@ -185,7 +192,7 @@ final class OrderController extends VendorBase
                 'created_at'        => $o['created_at'],
                 'updated_at'        => $o['updated_at'],
                 'buyer'             => [
-                    'name'         => self::shortName($o['full_name']),
+                    'name'         => self::shortName($o['full_name']),   // privacy: 'Kofi O.'
                     'account_type' => $o['account_type'],
                     // the phone is only for this vendor's own order, and only while it is open
                     'phone'        => in_array($o['status'], ['completed', 'cancelled'], true) ? null : $o['contact_phone'],
@@ -195,7 +202,7 @@ final class OrderController extends VendorBase
                 'payment_method'    => $o['payment_method'],
                 'items'             => $items[$o['id']] ?? [],
                 'total'             => (float) $o['total'],
-                'next_steps'        => self::NEXT[$o['status']] ?? [],
+                'next_steps'        => self::NEXT[$o['status']] ?? [],   // which buttons the page shows; the server re-checks on click
                 'is_guest'          => $isGuest,
             ];
         }, $orders);

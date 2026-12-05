@@ -1,3 +1,6 @@
+// Person 5: the provider dashboard (counsellors, tutors, advisors).
+// Publish a month of free slots, mark appointments completed / no-show, save private notes, remove free slots.
+// Every change is a POST with the CSRF token; the server checks the provider owns the booking or slot.
 "use strict";
 
 // Site root taken from this script's own URL, so it works in any folder.
@@ -13,9 +16,9 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
     }
 
-    const API_BASE = `${BASE}/api/v1/resources/provider`;
+    const API_BASE = `${BASE}/api/v1/resources/provider`;   // all provider endpoints start here
 
-    const elements = {
+    const elements = {   // look up every element once and keep it here
         feedback: document.getElementById("providerFeedback"),
         form: document.getElementById("monthlyAvailabilityForm"),
         provider: document.getElementById("availabilityProvider"),
@@ -42,11 +45,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const today = new Date();
 
+    // "State" of the availability form
     const state = {
         year: today.getUTCFullYear(),
         month: today.getUTCMonth() + 1,
-        selectedDates: new Set(),
-        publishedDates: new Set(),
+        selectedDates: new Set(),   // days the provider clicked (a Set never holds the same day twice)
+        publishedDates: new Set(),   // days that already have slots
         generatedSlots: [],
         publishing: false
     };
@@ -58,6 +62,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // DATE AND TIME HELPERS
     // ==========================================
 
+    // 5 -> "05"
     function pad(value) {
         return String(value).padStart(2, "0");
     }
@@ -92,6 +97,7 @@ document.addEventListener("DOMContentLoaded", function () {
         ).getUTCDay();
     }
 
+    // "09:30" -> 570 (minutes since midnight), so times are easy to add
     function timeToMinutes(time) {
 
         if (!/^\d{2}:\d{2}$/.test(time)) {
@@ -107,6 +113,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return hours * 60 + minutes;
     }
 
+    // 570 -> "09:30:00"
     function minutesToTime(minutes) {
 
         const hours = Math.floor(minutes / 60);
@@ -115,6 +122,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return `${pad(hours)}:${pad(remainder)}`;
     }
 
+    // "14:30:00" -> "2:30 PM"
     function formatTime(time) {
 
         const [hours, minutes] = time.split(":").map(Number);
@@ -125,6 +133,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return `${displayHour}:${pad(minutes)} ${period}`;
     }
 
+    // true if that date + time has not passed yet
     function isFutureSlot(date, time) {
 
         const timestamp = Date.parse(
@@ -139,6 +148,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // USER FEEDBACK
     // ==========================================
 
+    // Message box (textContent only, so never HTML)
     function showFeedback(message, type = "success") {
 
         elements.feedback.hidden = false;
@@ -178,6 +188,7 @@ document.addEventListener("DOMContentLoaded", function () {
             encodeURIComponent(next);
     }
 
+    // Ask the server for this session's CSRF token
     async function getCsrfToken() {
 
         const response = await fetch(
@@ -220,6 +231,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // PROTECTED API REQUESTS
     // ==========================================
 
+    // Shared POST helper: JSON body + CSRF token + session cookie; errors become exceptions
     async function sendRequest(url, body = {}) {
 
         const csrfToken = await getCsrfToken();
@@ -233,10 +245,10 @@ document.addEventListener("DOMContentLoaded", function () {
             headers: {
                 "Accept": "application/json",
                 "Content-Type": "application/json",
-                "X-CSRF-Token": csrfToken
+                "X-CSRF-Token": csrfToken   // proves the request comes from our own page
             },
 
-            body: JSON.stringify(body)
+            body: JSON.stringify(body)   // JS object -> JSON text
         });
 
         if (response.status === 401) {
@@ -280,6 +292,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // EXISTING PUBLISHED DATES
     // ==========================================
 
+    // Read which days already have slots from the table the PHP page printed (data-* attributes)
     function loadPublishedDates() {
 
         state.publishedDates.clear();
@@ -303,6 +316,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // MONTH AND YEAR SELECTORS
     // ==========================================
 
+    // Fill the year dropdown
     function initializeYearSelector() {
 
         elements.year.replaceChildren();
@@ -339,6 +353,7 @@ document.addEventListener("DOMContentLoaded", function () {
             state.month === 12;
     }
 
+    // Previous / next month
     function changeMonth(direction) {
 
         if (state.publishing) {
@@ -381,6 +396,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // RENDER MONTHLY CALENDAR
     // ==========================================
 
+    // Draw the month: click days to select them for publishing
     function renderCalendar() {
 
         elements.calendar.replaceChildren();
@@ -480,6 +496,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // DATE SELECTION
     // ==========================================
 
+    // Select or un-select one day
     function toggleDate(date) {
 
         if (
@@ -502,6 +519,7 @@ document.addEventListener("DOMContentLoaded", function () {
         updatePreview();
     }
 
+    // Select every Monday-Friday of the month
     function selectWeekdays() {
 
         if (state.publishing) {
@@ -545,6 +563,7 @@ document.addEventListener("DOMContentLoaded", function () {
         updatePreview();
     }
 
+    // Un-select all days
     function clearSelectedDates() {
 
         if (state.publishing) {
@@ -561,6 +580,8 @@ document.addEventListener("DOMContentLoaded", function () {
     // GENERATE DAILY APPOINTMENT TIMES
     // ==========================================
 
+    // Make one day's time slots from start time, end time, length and break.
+    // e.g. 09:00-11:00, 30 min, 10 min break -> 09:00, 09:40, 10:20
     function generateDailySlots() {
 
         const start = timeToMinutes(
@@ -595,7 +616,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         let current = start;
 
-        while (current + duration <= end) {
+        while (current + duration <= end) {   // keep adding slots while a whole slot still fits before the end time
 
             slots.push({
 
@@ -606,7 +627,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 )
             });
 
-            current += duration + breakTime;
+            current += duration + breakTime;   // next slot starts after this one + the break
         }
 
         return slots;
@@ -616,6 +637,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // GENERATE MONTHLY APPOINTMENT SLOTS
     // ==========================================
 
+    // Day slots x every selected day = the list to publish (past times skipped)
     function generateMonthlySlots() {
 
         const dailySlots = generateDailySlots();
@@ -656,6 +678,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // UPDATE APPOINTMENT PREVIEW
     // ==========================================
 
+    // Show how many slots will be made before publishing
     function updatePreview() {
 
         const count = state.selectedDates.size;
@@ -731,6 +754,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // LOCK MONTHLY FORM DURING PUBLISHING
     // ==========================================
 
+    // Lock the form while publishing
     function setPublishing(value) {
 
         state.publishing = value;
@@ -758,9 +782,10 @@ document.addEventListener("DOMContentLoaded", function () {
     // PUBLISH MONTHLY AVAILABILITY
     // ==========================================
 
+    // Send all slots in ONE request (POST .../slots/bulk). The server skips any that overlap.
     async function publishAvailability(event) {
 
-        event.preventDefault();
+        event.preventDefault();   // stop the form reloading the page
 
         if (state.publishing) {
             return;
@@ -813,7 +838,7 @@ document.addEventListener("DOMContentLoaded", function () {
             );
 
             const created = Number(
-                result?.created_count ?? 0
+                result?.created_count ?? 0   // ?? = use 0 when the value is missing
             );
 
             const skipped = Number(
@@ -849,6 +874,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // APPOINTMENT MANAGEMENT
     // ==========================================
 
+    // Complete / No-show / Save notes buttons (data-action tells which)
     async function manageAppointment(button) {
 
         const action = button.dataset.action;
@@ -864,7 +890,7 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
-        const allowedActions = [
+        const allowedActions = [   // whitelist of actions
             "complete",
             "no-show",
             "notes"
@@ -896,7 +922,7 @@ document.addEventListener("DOMContentLoaded", function () {
             const notes = textarea.value.trim();
 
             if (
-                new TextEncoder().encode(notes).length > 10000
+                new TextEncoder().encode(notes).length > 10000   // size in bytes, same limit as the server
             ) {
 
                 showFeedback(
@@ -926,7 +952,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const originalText = button.textContent;
 
-        const relatedButtons = Array.from(
+        const relatedButtons = Array.from(   // disable all buttons for this booking while saving
             document.querySelectorAll(
                 `button[data-booking-id="${bookingId}"]`
             )
@@ -1005,6 +1031,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // REMOVE EXISTING APPOINTMENT SLOT
     // ==========================================
 
+    // Remove one of MY free future slots (the server refuses booked or past ones)
     async function removeSlot(button) {
 
         const slotId = Number(
@@ -1068,6 +1095,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // FILTER EXISTING AVAILABILITY
     // ==========================================
 
+    // Show/hide rows of the slots table by month and status (no server call)
     function filterAvailability() {
 
         if (!elements.tableBody) {
@@ -1319,6 +1347,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // INITIALIZE PROVIDER DASHBOARD
     // ==========================================
 
+    // START
     initializeYearSelector();
 
     loadPublishedDates();

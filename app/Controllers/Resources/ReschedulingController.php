@@ -15,12 +15,15 @@ use Throwable;
 require_once BASE_PATH . '/app/Core/Session.php';
 require_once BASE_PATH . '/app/Middleware/AuthMiddleware.php';
 
+// Person 5: move an existing booking to another free slot with the SAME provider.
+// It is one transaction with 3 steps: take the new slot, point the booking at it, free the old slot.
 final class ReschedulingController
 {
     // ==========================================
     // STUDENT AUTHENTICATION
     // ==========================================
 
+    // Only active, verified Ashesi accounts. Returns the user id.
     private static function requireEligibleUser(): int
     {
         $user = \requireAshesi();
@@ -51,6 +54,7 @@ final class ReschedulingController
     // REQUEST BODY AND CSRF VALIDATION
     // ==========================================
 
+    // Read the request body (JSON or form) and check its CSRF token (403 if wrong).
     private static function getProtectedBody(): array
     {
         $body = $_POST;
@@ -88,6 +92,7 @@ final class ReschedulingController
     // VALIDATE IDENTIFIERS
     // ==========================================
 
+    // A positive whole number, or 400 Bad Request.
     private static function validateId(
         $value,
         string $message
@@ -110,6 +115,7 @@ final class ReschedulingController
     // ROLLBACK AND RETURN ERROR
     // ==========================================
 
+    // Undo the transaction, then send the error.
     private static function reject(
         PDO $db,
         string $message,
@@ -127,6 +133,8 @@ final class ReschedulingController
     // RETRIEVE OWNED BOOKING
     // ==========================================
 
+    // Load MY booking with its slot, provider and service. "b.user_id = ?" = ownership check.
+    // $lock = true adds FOR UPDATE so nobody else can change the row until we commit.
     private static function getOwnedBooking(
         PDO $db,
         int $bookingId,
@@ -176,7 +184,7 @@ final class ReschedulingController
                 AND b.user_id = ?";
 
         if ($lock) {
-            $sql .= " FOR UPDATE";
+            $sql .= " FOR UPDATE";   // lock the booking row
         }
 
         $stmt = $db->prepare($sql);
@@ -193,6 +201,7 @@ final class ReschedulingController
     // RESCHEDULING PAGE
     // ==========================================
 
+    // GET /resources/bookings/{id}/reschedule: the page for choosing a new time.
     public static function reschedulePage(
         array $params
     ): void {
@@ -254,7 +263,7 @@ final class ReschedulingController
 
         if (
             $booking['status'] !== 'confirmed' ||
-            (int) $booking['is_future'] !== 1 ||
+            (int) $booking['is_future'] !== 1 ||   // only future, confirmed bookings can be moved
             (int) $booking['is_booked'] !== 1 ||
             (int) $booking['provider_active'] !== 1 ||
             (int) $booking['service_active'] !== 1
@@ -267,7 +276,7 @@ final class ReschedulingController
             return;
         }
 
-        $csrfToken = Csrf::token();
+        $csrfToken = Csrf::token();   // printed into the page for the Save button
 
         header('Cache-Control: no-store');
 
@@ -279,6 +288,7 @@ final class ReschedulingController
     // RESCHEDULE APPOINTMENT
     // ==========================================
 
+    // POST /api/v1/resources/bookings/{id}/reschedule  { new_slot_id, current_slot_id }
     public static function reschedule(
         array $params
     ): void {
@@ -298,7 +308,7 @@ final class ReschedulingController
         );
 
         $expectedSlotId = self::validateId(
-            $body['current_slot_id'] ?? null,
+            $body['current_slot_id'] ?? null,   // the slot the page THINKS is booked (to catch outdated pages)
             'Invalid current appointment slot ID'
         );
 
@@ -306,7 +316,7 @@ final class ReschedulingController
 
         try {
 
-            $db->beginTransaction();
+            $db->beginTransaction();   // all-or-nothing from here
 
             // Identify the original provider.
 
@@ -329,6 +339,7 @@ final class ReschedulingController
 
             // Lock the provider profile before changing slots.
 
+            // lock the provider row first, so two reschedules for one provider happen one after the other
             $stmt = $db->prepare(
                 "SELECT p.id
 
@@ -407,7 +418,7 @@ final class ReschedulingController
 
             // Reject requests submitted from outdated pages.
 
-            if ($oldSlotId !== $expectedSlotId) {
+            if ($oldSlotId !== $expectedSlotId) {   // booking changed in another tab since this page loaded
 
                 self::reject(
                     $db,
@@ -451,7 +462,7 @@ final class ReschedulingController
                  FOR UPDATE"
             );
 
-            $stmt->execute([$newSlotId]);
+            $stmt->execute([$newSlotId]);   // read and LOCK the new slot
 
             $newSlot = $stmt->fetch();
 
@@ -467,7 +478,7 @@ final class ReschedulingController
             // Preserve the original service and provider.
 
             if (
-                (int) $newSlot['provider_id'] !==
+                (int) $newSlot['provider_id'] !==   // must be the same provider
                 $providerId
             ) {
 
@@ -513,7 +524,7 @@ final class ReschedulingController
                 $providerId
             ]);
 
-            if ($stmt->rowCount() !== 1) {
+            if ($stmt->rowCount() !== 1) {   // 0 rows changed = the slot was just taken by someone else
 
                 self::reject(
                     $db,
@@ -589,7 +600,7 @@ final class ReschedulingController
 
             // Commit all three changes together.
 
-            $db->commit();
+            $db->commit();   // new slot taken + booking moved + old slot freed: saved together
 
         } catch (Throwable $e) {
 
@@ -607,7 +618,7 @@ final class ReschedulingController
             if (
                 $e instanceof \PDOException &&
                 (
-                    (string) $e->getCode() === '40001' ||
+                    (string) $e->getCode() === '40001' ||   // 40001 / 1205 / 1213 = MySQL deadlock or lock timeout: two requests clashed
                     in_array(
                         (int) ($e->errorInfo[1] ?? 0),
                         [1205, 1213],
@@ -666,7 +677,7 @@ final class ReschedulingController
         // SEND RESCHEDULING CONFIRMATION EMAIL
         // ==========================================
 
-        $emailSent = false;
+        $emailSent = false;   // the email is sent AFTER the commit; if it fails, the reschedule still stands
 
         try {
 

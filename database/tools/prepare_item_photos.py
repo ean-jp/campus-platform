@@ -17,7 +17,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'public', 'assets', 'images', 'items')
 W, H = 800, 600
 
-NAME_TO_ID = {
+NAME_TO_ID = {   # downloaded file name -> product id
     'jollof rice w chicken': 1, 'waakye': 2, 'banku': 3, 'fried rice': 4, 'red red beans': 5, 'kenkey': 6,
     'rice and stew': 7, 'salad bowl': 8, 'meat pie': 9, 'samosas': 10, 'doughnuts': 11, 'bofrot': 12,
     'springrolls': 13, 'peanuts': 14, 'chips': 15, 'fruit cup': 16, 'iced coffee': 17, 'mango smoothie': 18,
@@ -38,6 +38,7 @@ FLAT = {23, 30, 32, 101, 102}
 MAX_UPSCALE_TO_FILL = 3.2   # a crop that needs more enlarging than this is fitted instead
 
 
+# Average colour of the picture's edges (used to fill empty space)
 def border_color(im):
     """Return a colour if the picture's edge is nearly uniform (studio shot), else None."""
     w, h = im.size
@@ -49,10 +50,12 @@ def border_color(im):
     return tuple(int(sum(s.mean[i] for s in stats) / 4) for i in range(3))
 
 
+# Crop the picture so it fills the whole square
 def crop_fill(im):
     return ImageOps.fit(im, (W, H), Image.LANCZOS, centering=(0.5, 0.5))
 
 
+# Colour of the top-left corner (for plain studio backgrounds)
 def corner_color(im):
     w, h = im.size
     t = max(3, min(w, h) // 25)
@@ -62,6 +65,7 @@ def corner_color(im):
     return tuple(int(max(p[i] for p in px)) for i in range(3))
 
 
+# Shrink the whole picture into the square and fill the rest with a background colour
 def fit_whole(im, item_id=None):
     flat = corner_color(im) if item_id in FLAT else border_color(im)
     if flat:
@@ -75,6 +79,7 @@ def fit_whole(im, item_id=None):
     return bg
 
 
+# Open one photo, crop or fit it, save it as items/<id>.jpg
 def process(path, item_id):
     im = ImageOps.exif_transpose(Image.open(path)).convert('RGB')
     if item_id in PRECROP:
@@ -87,6 +92,7 @@ def process(path, item_id):
     return mode
 
 
+# only runs when this file is started directly (not when imported)
 if __name__ == '__main__':
     if len(sys.argv) != 2 or not os.path.isdir(sys.argv[1]):
         sys.exit('Usage: python3 database/tools/prepare_item_photos.py "<folder of raw photos>"')

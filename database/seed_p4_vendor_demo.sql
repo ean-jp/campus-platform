@@ -30,6 +30,18 @@ INSERT INTO items (id, vendor_id, category_id, name, description, price, stock, 
 (103, 5, 2, 'Chin Chin Pack', 'Crunchy home-made chin chin, 250 g.', 15.00, 25, 'new', 1, 1, 'active'),
 (104, 5, 5, 'Desk Lamp (USB)', 'LED lamp with 3 brightness levels.', 65.00, 4, 'good', 1, 0, 'hidden');
 
+-- Photos live in public/assets/images/items (re-generate this block with database/tools/use_item_photos.py).
+INSERT INTO item_images (item_id, file_path, alt_text, sort_order)
+SELECT i.id, m.p, LEFT(i.name, 150), 0
+FROM items i
+JOIN (
+  SELECT 101 AS id, 'assets/images/items/101.jpg' AS p UNION ALL
+  SELECT 102 AS id, 'assets/images/items/102.jpg' AS p UNION ALL
+  SELECT 103 AS id, 'assets/images/items/103.jpg' AS p UNION ALL
+  SELECT 104 AS id, 'assets/images/items/104.jpg' AS p
+) m ON m.id = i.id
+WHERE NOT EXISTS (SELECT 1 FROM item_images x WHERE x.item_id = i.id);
+
 -- orders (P3's checkout makes these in the real app). Buyers: user 2 (Ashesi), user 3 (guest)
 INSERT INTO orders (id, user_id, vendor_id, status, total, fulfilment, delivery_spot, contact_phone, pickup_code, created_at) VALUES
 (9001, 2, 5, 'received',  180.00, 'pickup',   NULL,                 NULL,         '4821', NOW() - INTERVAL 12 MINUTE),

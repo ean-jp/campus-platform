@@ -17,7 +17,7 @@
             "quantity": 1,
             "line_total": 12,
             "stock": 60,
-            "image": null,
+            "image": "assets/images/items/9.jpg",
             "problem": null
           }
         ],
@@ -38,7 +38,7 @@
             "quantity": 2,
             "line_total": 70,
             "stock": 40,
-            "image": null,
+            "image": "assets/images/items/1.jpg",
             "problem": null
           }
         ],

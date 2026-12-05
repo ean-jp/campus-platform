@@ -7,7 +7,7 @@
     "price": 40,
     "stock": 35,
     "in_stock": true,
-    "image": null,
+    "image": "assets/images/items/35.jpg",
     "category": {
       "id": 4,
       "name": "Fashion & Accessories",
@@ -27,7 +27,13 @@
       "count": 0
     },
     "created_at": "2026-11-25 08:36:40",
-    "images": [],
+    "images": [
+      {
+        "id": 35,
+        "path": "assets/images/items/35.jpg",
+        "alt": "Baseball Cap"
+      }
+    ],
     "reviews": []
   }
 }

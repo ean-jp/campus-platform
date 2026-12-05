@@ -20,7 +20,7 @@ $fakeUsers = [
     'guest_buyer'   => ['id' => 3, 'name' => 'Test Guest Buyer',  'email' => 'guest@gmail.com',       'role' => 'buyer',    'account_type' => 'guest'],
     // P4: id 8 = owner of "Kente Corner" (vendor 5) in seed.sql, so the vendor pages have a real shop
     'ashesi_vendor' => ['id' => 8,    'name' => 'Kente Corner Owner', 'email' => 'vendor5@campus-platform.test', 'role' => 'vendor', 'account_type' => 'guest'],
-    'provider'      => ['id' => 9004, 'name' => 'Test Provider',     'email' => 'provider@ashesi.edu.gh','role' => 'provider', 'account_type' => 'ashesi'],
+    'provider'      => ['id' => 101,  'name' => 'Academic Advisor A', 'email' => 'advisor.a@ashesi.edu.gh','role' => 'provider', 'account_type' => 'ashesi'],
     'admin'         => ['id' => 1, 'name' => 'Test Admin',        'email' => 'admin@ashesi.edu.gh',   'role' => 'admin',    'account_type' => 'ashesi'],
 ];
 
